@@ -215,9 +215,7 @@ Error codes used throughout: `400` bad or missing fields, `401` no or invalid au
 - **Response** `200`:
   ```json
   {
-    "contracts": [
-      /* contract objects, see above */
-    ]
+    "contracts": [/* contract objects, see above */]
   }
   ```
 - **Errors**: `401` not authenticated, `400` invalid `status` or pagination query parameter
@@ -264,9 +262,7 @@ Error codes used throughout: `400` bad or missing fields, `401` no or invalid au
 - **Response** `200`:
   ```json
   {
-    "jobs": [
-      /* job objects */
-    ]
+    "jobs": [/* job objects */]
   }
   ```
 - **Errors**: `401` not authenticated, `400` invalid pagination query parameter
@@ -279,9 +275,7 @@ Error codes used throughout: `400` bad or missing fields, `401` no or invalid au
 - **Response** `200`:
   ```json
   {
-    "jobs": [
-      /* job objects */
-    ]
+    "jobs": [/* job objects */]
   }
   ```
 - **Errors**: `401` not authenticated
