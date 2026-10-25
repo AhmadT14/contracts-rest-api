@@ -1,10 +1,15 @@
-import "reflect-metadata";
 import Fastify from "fastify";
+import fastifyJwt from "@fastify/jwt";
 import { Pool } from "pg";
 import { env } from "./config/configSchema.js";
+import authRoutes from "./api/auth.js";
 
 const fastify = Fastify({
   logger: true
+});
+
+await fastify.register(fastifyJwt, {
+  secret: env.JWT_SECRET
 });
 
 const database = new Pool({
@@ -16,7 +21,7 @@ database.on("error", (error) => {
   fastify.log.error(error, "Unexpected database pool error");
 });
 
-fastify.get("/health", async function (_request, reply) {
+fastify.get("/health", async function (request, reply) {
   try {
     await database.query("SELECT 1");
     reply.code(200).send({ status: "ok" });
@@ -25,6 +30,7 @@ fastify.get("/health", async function (_request, reply) {
     reply.code(503).send({ status: "unavailable" });
   }
 });
+await fastify.register(authRoutes);
 
 fastify.listen({ host: "0.0.0.0", port: env.SERVER_PORT }, function (err) {
   if (err) {

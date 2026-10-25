@@ -109,7 +109,7 @@ Error codes used throughout: `400` bad or missing fields, `401` no or invalid au
   ```json
   {
     "userName": "string",
-    "passwordHash": "string",
+    "password": "string",
     "firstName": "string",
     "lastName": "string",
     "type": "client | contractor",
@@ -137,7 +137,7 @@ Error codes used throughout: `400` bad or missing fields, `401` no or invalid au
 - **What**: authenticates a profile and returns a JWT
 - **Request body**:
   ```json
-  { "userName": "string", "passwordHash": "string" }
+  { "userName": "string", "password": "string" }
   ```
 - **Response** `200`:
   ```json
