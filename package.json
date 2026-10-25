@@ -9,7 +9,9 @@
     "build": "npx tsc -p tsconfig.build.json",
     "typecheck": "npx tsc --noEmit",
     "test": "npx vitest run --passWithNoTests",
-    "dev": "npm run build && node dist/app.js"
+    "dev": "npm run build && node dist/app.js",
+    "migration:generate": "npm run build && typeorm migration:generate ./src/db/migrations/CreateInitialSchema -d ./dist/db/config.js",
+    "migrate": "npm run build && typeorm migration:run -d ./dist/db/config.js"
   },
   "keywords": [],
   "author": "",
