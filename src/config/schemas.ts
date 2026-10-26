@@ -34,6 +34,21 @@ export const logInReply = z.object({
   expiresIn: z.number().int()
 });
 
+export const contractsRequest = z.object({
+  contractorId: z.string(),
+  terms: z.string()
+});
+
+export const contractsResponse = z.object({
+  id: z.string(),
+  terms: z.string(),
+  status: z.enum(["new", "inProgress", "terminated"]),
+  clientId: z.string(),
+  contractorId: z.string(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date()
+});
+
 export type SignUpResponseSchema = z.infer<typeof signUpResponse>;
 
 export type signUpRequestSchema = ZodInfer<typeof signUpRequest>;
@@ -43,3 +58,7 @@ export type logInRequestSchema = ZodInfer<typeof logInRequest>;
 export type logInReplySchema = ZodInfer<typeof logInReply>;
 
 export type ProfileResponseSchema = ZodInfer<typeof profileResponse>;
+
+export type contractsRequestSchema = ZodInfer<typeof contractsRequest>;
+
+export type contractsResponseSchema = ZodInfer<typeof contractsResponse>;

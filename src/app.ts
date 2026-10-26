@@ -4,6 +4,7 @@ import { Pool } from "pg";
 import { env } from "./config/configSchema.js";
 import { AppDataSource } from "./db/config.js";
 import authRoutes from "./api/auth.js";
+import contractsRoutes from "./api/contracts.js";
 
 const fastify = Fastify({
   logger: true
@@ -34,6 +35,7 @@ fastify.get("/health", async function (request, reply) {
   }
 });
 await fastify.register(authRoutes);
+await fastify.register(contractsRoutes);
 
 fastify.listen({ host: "0.0.0.0", port: env.SERVER_PORT }, function (err) {
   if (err) {
