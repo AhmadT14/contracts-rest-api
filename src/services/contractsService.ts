@@ -1,16 +1,28 @@
 import { FastifyRequest, FastifyReply } from "fastify";
 import { ZodError } from "zod";
-import { contractsRequest, contractsResponse } from "../config/schemas.js";
+import {
+  contractsQuery,
+  contractsRequest,
+  contractsResponse
+} from "../config/schemas.js";
 import type {
   contractsRequestSchema,
-  contractsResponseSchema
+  contractsResponseSchema,
+  contractsQuerySchema
 } from "../config/schemas.js";
 
-import { createContract } from "../db/repositories/contractsRepository.js";
+import {
+  createContract,
+  findContractById,
+  findContractsByStatus
+} from "../db/repositories/contractsRepository.js";
 
 import { findProfileById } from "../db/repositories/authRepository.js";
 
-export async function contracts(request: FastifyRequest, reply: FastifyReply) {
+export async function contractsCreation(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
   let body: contractsRequestSchema;
   try {
     body = contractsRequest.parse(request.body);
@@ -57,5 +69,51 @@ export async function contracts(request: FastifyRequest, reply: FastifyReply) {
   const response = contractsResponse.parse(contract);
 
   reply.code(201).send(response);
+  return;
+}
+
+export async function getContractById(
+  request: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply
+) {
+  const user = request.user;
+  const contractId = request.params.id;
+
+  const contract = await findContractById(contractId, user.sub);
+
+  if (!contract) {
+    reply.code(404).send({
+      message: "Contract not found"
+    });
+    return;
+  }
+
+  const response = contractsResponse.parse(contract);
+
+  reply.code(200).send(response);
+  return;
+}
+
+export async function getContracts(
+  request: FastifyRequest<{ Querystring: contractsQuerySchema }>,
+  reply: FastifyReply
+) {
+  const user = request.user;
+  const parsedQuery = contractsQuery.safeParse(request.query);
+  if (!parsedQuery.success) {
+    reply.code(400).send({
+      message: "Invalid status"
+    });
+    return;
+  }
+
+  const { status } = parsedQuery.data;
+  const contracts = await findContractsByStatus(status, user.sub);
+
+  const response = contracts.map((contract) =>
+    contractsResponse.parse(contract)
+  );
+
+  reply.code(200).send({ contracts: response });
   return;
 }

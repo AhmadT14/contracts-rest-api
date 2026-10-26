@@ -49,6 +49,10 @@ export const contractsResponse = z.object({
   updatedAt: z.coerce.date()
 });
 
+export const contractsQuery = z.object({
+  status: z.enum(["new", "inProgress", "terminated"]).optional()
+});
+
 export type SignUpResponseSchema = z.infer<typeof signUpResponse>;
 
 export type signUpRequestSchema = ZodInfer<typeof signUpRequest>;
@@ -62,3 +66,7 @@ export type ProfileResponseSchema = ZodInfer<typeof profileResponse>;
 export type contractsRequestSchema = ZodInfer<typeof contractsRequest>;
 
 export type contractsResponseSchema = ZodInfer<typeof contractsResponse>;
+
+export type contractsQuerySchema = ZodInfer<typeof contractsQuery>;
+
+export type ContractStatus = contractsResponseSchema["status"];

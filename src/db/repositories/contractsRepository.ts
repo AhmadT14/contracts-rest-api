@@ -1,8 +1,13 @@
 import { AppDataSource } from "../config.js";
 import { Contract } from "../entities/Contract.js";
 import { Profile } from "../entities/Profile.js";
-import { contractsRequest } from "../../config/schemas.js";
+import {
+  contractsRequest,
+  type ContractStatus,
+  type contractsQuerySchema
+} from "../../config/schemas.js";
 import { z } from "zod";
+import { In } from "typeorm";
 
 const getContractRepository = () => AppDataSource.getRepository(Contract);
 
@@ -23,4 +28,29 @@ export async function createContract(body: CreateContractData) {
   });
 
   return getContractRepository().save(newContract);
+}
+
+export async function findContractById(id: string, userId: string) {
+  return getContractRepository().findOne({
+    where: [
+      { id, clientId: userId },
+      { id, contractorId: userId }
+    ]
+  });
+}
+
+export async function findContractsByStatus(
+  status: contractsQuerySchema["status"],
+  userId: string
+) {
+  const statuses: ContractStatus[] = status
+    ? [status]
+    : ["new", "inProgress"];
+
+  return getContractRepository().find({
+    where: [
+      { status: In(statuses), clientId: userId },
+      { status: In(statuses), contractorId: userId }
+    ]
+  });
 }
