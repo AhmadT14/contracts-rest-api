@@ -2,13 +2,15 @@ import {
   signUpRequest,
   signUpResponse,
   logInRequest,
-  logInReply
+  logInReply,
+  profileResponse
 } from "../config/schemas.js";
 import type {
   signUpRequestSchema,
   SignUpResponseSchema,
   logInRequestSchema,
-  logInReplySchema
+  logInReplySchema,
+  ProfileResponseSchema
 } from "../config/schemas.js";
 import {
   createProfile,
@@ -35,13 +37,6 @@ export const signUp = async (
 
     reply.code(400).send({
       message: "Invalid request body"
-    });
-    return;
-  }
-
-  if (body.password.length < 8) {
-    reply.code(422).send({
-      message: "Password must contain at least 8 characters"
     });
     return;
   }
@@ -144,5 +139,17 @@ export const profile = async (
     return;
   }
 
-  reply.code(200).send(profile);
+  const response: ProfileResponseSchema = profileResponse.parse({
+    id: profile.id,
+    userName: profile.userName,
+    firstName: profile.firstName,
+    lastName: profile.lastName,
+    profession: profile.profession,
+    type: profile.type,
+    balance: profile.balance,
+    createdAt: profile.createdAt,
+    updatedAt: profile.updatedAt
+  });
+
+  reply.code(200).send(response);
 };

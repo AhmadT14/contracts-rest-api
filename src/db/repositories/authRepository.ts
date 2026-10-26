@@ -2,7 +2,7 @@ import { AppDataSource } from "../config.js";
 import { Profile } from "../entities/Profile.js";
 import type { signUpRequestSchema } from "../../config/schemas.js";
 
-const profileRepository = AppDataSource.getRepository(Profile);
+const getProfileRepository = () => AppDataSource.getRepository(Profile);
 
 type CreateProfileData = Omit<signUpRequestSchema, "password"> & {
   passwordHash: string;
@@ -15,13 +15,13 @@ export async function createProfile(body: CreateProfileData) {
   newProfile.firstName = body.firstName;
   newProfile.lastName = body.lastName;
   newProfile.type = body.type;
-  newProfile.profession = body.profession;
+  newProfile.profession = body.profession ?? null;
 
-  return profileRepository.save(newProfile);
+  return getProfileRepository().save(newProfile);
 }
 
 export async function findProfileByUserName(userName: string) {
-  return profileRepository.findOne({
+  return getProfileRepository().findOne({
     where: {
       userName: userName
     }
@@ -29,7 +29,7 @@ export async function findProfileByUserName(userName: string) {
 }
 
 export async function findProfileById(id: string) {
-  return profileRepository.findOne({
+  return getProfileRepository().findOne({
     where: {
       id
     }

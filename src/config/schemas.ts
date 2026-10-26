@@ -2,12 +2,12 @@ import { z } from "zod";
 import type { infer as ZodInfer } from "zod";
 
 export const signUpRequest = z.object({
-  userName: z.string().toLowerCase().min(3).max(30),
-  password: z.string(),
+  userName: z.string().min(3).max(30),
+  password: z.string().min(8),
   firstName: z.string(),
   lastName: z.string(),
   type: z.enum(["client", "contractor"]),
-  profession: z.string()
+  profession: z.string().nullable().optional()
 });
 export const signUpResponse = z.object({
   id: z.uuid(),
@@ -20,8 +20,12 @@ export const signUpResponse = z.object({
   createdAt: z.coerce.date()
 });
 
+export const profileResponse = signUpResponse.extend({
+  updatedAt: z.coerce.date()
+});
+
 export const logInRequest = z.object({
-  userName: z.string().toLowerCase().min(3).max(30),
+  userName: z.string().min(3).max(30),
   password: z.string()
 });
 
@@ -37,3 +41,5 @@ export type signUpRequestSchema = ZodInfer<typeof signUpRequest>;
 export type logInRequestSchema = ZodInfer<typeof logInRequest>;
 
 export type logInReplySchema = ZodInfer<typeof logInReply>;
+
+export type ProfileResponseSchema = ZodInfer<typeof profileResponse>;

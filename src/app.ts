@@ -2,6 +2,7 @@ import Fastify from "fastify";
 import fastifyJwt from "@fastify/jwt";
 import { Pool } from "pg";
 import { env } from "./config/configSchema.js";
+import { AppDataSource } from "./db/config.js";
 import authRoutes from "./api/auth.js";
 
 const fastify = Fastify({
@@ -16,6 +17,8 @@ const database = new Pool({
   connectionString: env.DB_URL,
   connectionTimeoutMillis: 2000
 });
+
+await AppDataSource.initialize();
 
 database.on("error", (error) => {
   fastify.log.error(error, "Unexpected database pool error");
