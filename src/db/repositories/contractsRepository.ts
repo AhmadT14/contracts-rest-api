@@ -3,6 +3,7 @@ import { Contract } from "../entities/Contract.js";
 import { Profile } from "../entities/Profile.js";
 import {
   contractsRequest,
+  contractsResponseSchema,
   type ContractStatus,
   type contractsQuerySchema
 } from "../../config/schemas.js";
@@ -27,11 +28,11 @@ export async function createContract(body: CreateContractData) {
     id: body.contractorId
   });
 
-  return getContractRepository().save(newContract);
+  return await getContractRepository().save(newContract);
 }
 
 export async function findContractById(id: string, userId: string) {
-  return getContractRepository().findOne({
+  return await getContractRepository().findOne({
     where: [
       { id, clientId: userId },
       { id, contractorId: userId }
@@ -43,14 +44,27 @@ export async function findContractsByStatus(
   status: contractsQuerySchema["status"],
   userId: string
 ) {
-  const statuses: ContractStatus[] = status
-    ? [status]
-    : ["new", "inProgress"];
+  const statuses: ContractStatus[] = status ? [status] : ["new", "inProgress"];
 
-  return getContractRepository().find({
+  return await getContractRepository().find({
     where: [
       { status: In(statuses), clientId: userId },
       { status: In(statuses), contractorId: userId }
     ]
   });
+}
+
+export async function updateStatus(
+  userId: string,
+  contractId: string,
+  currentStatus: contractsResponseSchema["status"],
+  status: contractsResponseSchema["status"]
+) {
+  return await getContractRepository().update(
+    [
+      { id: contractId, clientId: userId, status: currentStatus },
+      { id: contractId, contractorId: userId, status: currentStatus }
+    ],
+    { status: status }
+  );
 }

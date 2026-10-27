@@ -3,21 +3,26 @@ import { ZodError } from "zod";
 import {
   contractsQuery,
   contractsRequest,
-  contractsResponse
+  contractsResponse,
+  statusFlow,
+  updateContractStatusRequest
 } from "../config/schemas.js";
 import type {
   contractsRequestSchema,
   contractsResponseSchema,
-  contractsQuerySchema
+  contractsQuerySchema,
+  updateContractStatusRequestySchema
 } from "../config/schemas.js";
 
 import {
   createContract,
   findContractById,
-  findContractsByStatus
+  findContractsByStatus,
+  updateStatus
 } from "../db/repositories/contractsRepository.js";
 
 import { findProfileById } from "../db/repositories/authRepository.js";
+import { UUID } from "node:crypto";
 
 export async function contractsCreation(
   request: FastifyRequest,
@@ -73,7 +78,7 @@ export async function contractsCreation(
 }
 
 export async function getContractById(
-  request: FastifyRequest<{ Params: { id: string } }>,
+  request: FastifyRequest<{ Params: { id: UUID } }>,
   reply: FastifyReply
 ) {
   const user = request.user;
@@ -115,5 +120,61 @@ export async function getContracts(
   );
 
   reply.code(200).send({ contracts: response });
+  return;
+}
+
+export async function updateContractStatus(
+  request: FastifyRequest<{ Params: { id: UUID } }>,
+  reply: FastifyReply
+) {
+  let body: updateContractStatusRequestySchema;
+  try {
+    body = updateContractStatusRequest.parse(request.body);
+  } catch (error) {
+    if (!(error instanceof ZodError)) {
+      throw error;
+    }
+    reply.code(400).send({
+      message: "Invalid request body"
+    });
+    return;
+  }
+
+  const user = request.user;
+  const contractId = request.params.id;
+  const contract = await findContractById(contractId, user.sub);
+  if (!contract) {
+    reply.code(404).send({
+      message: "Contract not found"
+    });
+    return;
+  }
+  const status = contract.status;
+
+  if (
+    statusFlow.indexOf(status) >= statusFlow.indexOf(body.status) ||
+    statusFlow.indexOf(body.status) - statusFlow.indexOf(status) > 1
+  ) {
+    reply.code(409).send({
+      message: "Status transition not allowed"
+    });
+    return;
+  }
+
+  const update = await updateStatus(
+    user.sub,
+    contractId,
+    status,
+    body.status
+  );
+  if (update.affected !== 1) {
+    reply.code(409).send({
+      message: "Contract status changed; retry the request"
+    });
+    return;
+  }
+  reply.code(200).send({
+    status: body.status
+  });
   return;
 }
