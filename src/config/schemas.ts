@@ -57,6 +57,11 @@ export const updateContractStatusRequest = z.object({
   status: z.enum(["new", "inProgress", "terminated"])
 });
 
+export const jobsCreationRequest = z.object({
+  description: z.string(),
+  price: z.coerce.number()
+});
+
 export const statusFlow = ["new", "inProgress", "terminated"];
 
 export type SignUpResponseSchema = z.infer<typeof signUpResponse>;
@@ -80,3 +85,5 @@ export type ContractStatus = contractsResponseSchema["status"];
 export type updateContractStatusRequestySchema = ZodInfer<
   typeof updateContractStatusRequest
 >;
+
+export type jobsCreationRequestSchema = ZodInfer<typeof jobsCreationRequest>;

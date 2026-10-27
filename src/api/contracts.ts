@@ -28,7 +28,6 @@ const contractsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
     { onRequest: [authenticate] },
     (request, reply) => updateContractStatus(request, reply)
   );
-
   done();
 };
 
