@@ -3,8 +3,15 @@ import { UUID } from "node:crypto";
 import { ZodError } from "zod";
 import { jobsCreationRequest } from "../config/schemas.js";
 import type { jobsCreationRequestSchema } from "../config/schemas.js";
-import { createjob } from "../db/repositories/jobsRepository.js";
-import { findContractById } from "../db/repositories/contractsRepository.js";
+import {
+  createJob as createJobRepository,
+  findJobs,
+  findUnpaidJobs
+} from "../db/repositories/jobsRepository.js";
+import {
+  findContractById,
+  findUserContracts
+} from "../db/repositories/contractsRepository.js";
 
 export async function createJob(
   request: FastifyRequest<{ Params: { id: UUID } }>,
@@ -26,6 +33,7 @@ export async function createJob(
 
   if (user.type !== "client") {
     reply.code(403).send({ message: "Caller is not the contract client" });
+    return;
   }
 
   const contract = await findContractById(contractId, user.sub);
@@ -41,7 +49,40 @@ export async function createJob(
     return;
   }
 
-  const job = await createjob(body, contractId);
+  const job = await createJobRepository(body, contractId);
 
   reply.code(201).send({ job });
+  return;
+}
+
+export async function getJobs(request: FastifyRequest, reply: FastifyReply) {
+  const user = request.user;
+  const contracts = await findUserContracts(user.sub);
+  const ids = contracts.map((contract) => contract.id);
+  if (ids.length === 0) {
+    reply.code(200).send({ jobs: [] });
+    return;
+  }
+  const jobs = await findJobs(ids);
+
+  reply.code(200).send({ jobs: jobs });
+  return;
+}
+
+export async function getUnpaidJobs(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const user = request.user;
+  let contracts = await findUserContracts(user.sub);
+  contracts = contracts.filter((contract) => contract.status !== "terminated");
+  const ids = contracts.map((contract) => contract.id);
+  if (ids.length === 0) {
+    reply.code(200).send({ jobs: [] });
+    return;
+  }
+  const jobs = await findUnpaidJobs(ids);
+
+  reply.code(200).send({ jobs: jobs });
+  return;
 }

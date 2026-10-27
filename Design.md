@@ -265,7 +265,7 @@ Error codes used throughout: `400` bad or missing fields, `401` no or invalid au
     "jobs": [/* job objects */]
   }
   ```
-- **Errors**: `401` not authenticated, `400` invalid pagination query parameter
+- **Errors**: `401` not authenticated
 
 ### GET /jobs/unpaid
 

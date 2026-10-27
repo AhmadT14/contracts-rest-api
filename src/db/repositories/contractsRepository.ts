@@ -68,3 +68,9 @@ export async function updateStatus(
     { status: status }
   );
 }
+
+export async function findUserContracts(userId: string) {
+  return await getContractRepository().find({
+    where: [{ clientId: userId }, { contractorId: userId }]
+  });
+}

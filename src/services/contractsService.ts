@@ -161,12 +161,7 @@ export async function updateContractStatus(
     return;
   }
 
-  const update = await updateStatus(
-    user.sub,
-    contractId,
-    status,
-    body.status
-  );
+  const update = await updateStatus(user.sub, contractId, status, body.status);
   if (update.affected !== 1) {
     reply.code(409).send({
       message: "Contract status changed; retry the request"
