@@ -49,11 +49,11 @@ export class Payments {
 
   @Column({
     type: "enum",
-    enum: ["pending", "completed", "failed"],
-    default: "pending",
+    enum: ["completed", "failed"],
+    default: "failed",
     nullable: false
   })
-  status!: "pending" | "completed" | "failed";
+  status!: "completed" | "failed";
 
   @CreateDateColumn()
   createdAt!: Date;

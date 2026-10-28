@@ -1,88 +1,85 @@
-import { FastifyRequest, FastifyReply } from "fastify";
-import { UUID } from "node:crypto";
-import { ZodError } from "zod";
-import { jobsCreationRequest } from "../config/schemas.js";
-import type { jobsCreationRequestSchema } from "../config/schemas.js";
+import type {
+  jobsCreationRequestSchema,
+  querySchema,
+  userSchema
+} from "../config/schemas.js";
 import {
   createJob as createJobRepository,
   findJobs,
-  findUnpaidJobs
+  findUnpaidJobs,
+  findJobForClient,
+  payJob as payJobRepository
 } from "../db/repositories/jobsRepository.js";
 import {
   findContractById,
   findUserContracts
 } from "../db/repositories/contractsRepository.js";
+import {
+  ConflictError,
+  NotFoundError,
+  UnprocessableEntityError,
+  UserForbiddenError
+} from "../middlewares/errors.js";
 
 export async function createJob(
-  request: FastifyRequest<{ Params: { id: UUID } }>,
-  reply: FastifyReply
+  body: jobsCreationRequestSchema,
+  params: querySchema,
+  user: userSchema
 ) {
-  let body: jobsCreationRequestSchema;
-  const user = request.user;
-  const contractId = request.params.id;
-  try {
-    body = jobsCreationRequest.parse(request.body);
-  } catch (error) {
-    if (!(error instanceof ZodError)) {
-      throw error;
-    }
-
-    reply.code(400).send({ message: "Invalid request body" });
-    return;
-  }
+  const contractId = params.id;
 
   if (user.type !== "client") {
-    reply.code(403).send({ message: "Caller is not the contract client" });
-    return;
+    throw new UserForbiddenError("Caller is not the contract client");
   }
 
   const contract = await findContractById(contractId, user.sub);
   if (!contract) {
-    reply.code(404).send({
-      message: "Contract not found"
-    });
-    return;
+    throw new NotFoundError("Contract not found");
   }
 
   if (contract.status === "terminated") {
-    reply.code(422).send({ message: "Contract is terminated" });
-    return;
+    throw new UnprocessableEntityError("Contract is terminated");
   }
 
-  const job = await createJobRepository(body, contractId);
-
-  reply.code(201).send({ job });
-  return;
+  return await createJobRepository(body, contractId);
 }
 
-export async function getJobs(request: FastifyRequest, reply: FastifyReply) {
-  const user = request.user;
+export async function getJobs(user: userSchema) {
   const contracts = await findUserContracts(user.sub);
   const ids = contracts.map((contract) => contract.id);
   if (ids.length === 0) {
-    reply.code(200).send({ jobs: [] });
-    return;
+    return [];
   }
-  const jobs = await findJobs(ids);
-
-  reply.code(200).send({ jobs: jobs });
-  return;
+  return await findJobs(ids);
 }
 
-export async function getUnpaidJobs(
-  request: FastifyRequest,
-  reply: FastifyReply
-) {
-  const user = request.user;
+export async function getUnpaidJobs(user: userSchema) {
   let contracts = await findUserContracts(user.sub);
   contracts = contracts.filter((contract) => contract.status !== "terminated");
   const ids = contracts.map((contract) => contract.id);
   if (ids.length === 0) {
-    reply.code(200).send({ jobs: [] });
-    return;
+    return [];
   }
-  const jobs = await findUnpaidJobs(ids);
+  return await findUnpaidJobs(ids);
+}
 
-  reply.code(200).send({ jobs: jobs });
-  return;
+export async function payJob(user: userSchema, params: querySchema) {
+  const jobId = params.id;
+
+  if (user.type !== "client") {
+    throw new UserForbiddenError("Caller is not the contract's client");
+  }
+  const job = await findJobForClient(jobId, user.sub);
+
+  if (!job) {
+    throw new NotFoundError("Job not found");
+  }
+  if (job.paid) {
+    throw new ConflictError("Job already paid");
+  }
+  if (job.price > job.contract.client.balance) {
+    throw new ConflictError("Insufficient funds");
+  }
+
+  return payJobRepository(job);
 }

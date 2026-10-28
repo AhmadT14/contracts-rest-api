@@ -4,11 +4,11 @@ declare module "@fastify/jwt" {
   interface FastifyJWT {
     payload: {
       sub: string;
-      type: Profile["type"];
+      type: Profile["type"] | "admin";
     };
     user: {
       sub: string;
-      type: Profile["type"];
+      type: Profile["type"] | "admin";
     };
   }
 }

@@ -1,32 +1,22 @@
-import type { FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyRequest } from "fastify";
+import { UserNotAuthenticatedError } from "./errors.js";
 
-export const authenticate = async (
-  request: FastifyRequest,
-  reply: FastifyReply
-): Promise<void> => {
+export const authenticate = async (request: FastifyRequest): Promise<void> => {
   const authorization = request.headers.authorization;
 
   if (!authorization) {
-    reply.code(401).send({
-      message: "Authorization token is required"
-    });
-    return;
+    throw new UserNotAuthenticatedError("Authorization token is required");
   }
 
   const [scheme] = authorization.split(" ");
 
   if (scheme !== "Bearer") {
-    reply.code(401).send({
-      message: "Invalid authorization header"
-    });
-    return;
+    throw new UserNotAuthenticatedError("Invalid authorization header");
   }
 
   try {
     await request.jwtVerify();
   } catch {
-    reply.code(401).send({
-      message: "Invalid or expired token"
-    });
+    throw new UserNotAuthenticatedError("Invalid or expired token");
   }
 };

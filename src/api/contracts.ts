@@ -5,28 +5,74 @@ import {
   getContracts,
   updateContractStatus
 } from "../services/contractsService.js";
-import type { contractsQuerySchema } from "../config/schemas.js";
+import {
+  contractsQuery,
+  contractsRequest,
+  contractsResponse,
+  updateContractStatusRequest
+} from "../config/schemas.js";
 import { authenticate } from "../middlewares/auth.js";
-import { UUID } from "node:crypto";
+import { ZodTypeProvider } from "fastify-type-provider-zod";
+import { z } from "zod";
 
 const contractsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
-  fastify.post("/contracts", { onRequest: [authenticate] }, (request, reply) =>
-    contractsCreation(request, reply)
-  );
-  fastify.get<{ Params: { id: UUID } }>(
-    "/contracts/:id",
-    { onRequest: [authenticate] },
-    (request, reply) => getContractById(request, reply)
-  );
-  fastify.get<{ Querystring: contractsQuerySchema }>(
+  const typedFastify = fastify.withTypeProvider<ZodTypeProvider>();
+
+  typedFastify.post(
     "/contracts",
-    { onRequest: [authenticate] },
-    (request, reply) => getContracts(request, reply)
+    {
+      schema: { body: contractsRequest, response: contractsResponse },
+      onRequest: [authenticate]
+    },
+    async (request, reply) => {
+      const response = await contractsCreation(request.body, request.user);
+      reply.code(200).send(response);
+    }
   );
-  fastify.patch<{ Params: { id: UUID } }>(
+  typedFastify.get(
+    "/contracts/:id",
+    {
+      schema: {
+        params: z.object({ id: z.uuid() }),
+        response: contractsResponse
+      },
+      onRequest: [authenticate]
+    },
+    async (request, reply) => {
+      const response = await getContractById(request.user, request.params);
+      reply.code(200).send(response);
+    }
+  );
+  typedFastify.get(
+    "/contracts",
+    {
+      schema: { querystring: contractsQuery },
+      onRequest: [authenticate]
+    },
+    async (request, reply) => {
+      const response = await getContracts(request.query, request.user);
+      reply.code(200).send({ contracts: response });
+    }
+  );
+  typedFastify.patch(
     "/contracts/:id/status",
-    { onRequest: [authenticate] },
-    (request, reply) => updateContractStatus(request, reply)
+    {
+      schema: {
+        params: z.object({ id: z.uuid() }),
+        body: updateContractStatusRequest
+      },
+      onRequest: [authenticate]
+    },
+    async (request, reply) => {
+      const response = await updateContractStatus(
+        request.params,
+        request.body,
+        request.user
+      );
+      reply.code(200).send({
+        status: response
+      });
+    }
   );
   done();
 };

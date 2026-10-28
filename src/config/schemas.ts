@@ -62,6 +62,31 @@ export const jobsCreationRequest = z.object({
   price: z.coerce.number()
 });
 
+export const paymentResponse = z.object({
+  paymentId: z.string(),
+  jobId: z.string(),
+  amountPaid: z.coerce.number(),
+  payerBalance: z.coerce.number()
+});
+
+export const balanceRequest = z.object({
+  amount: z.coerce.number()
+});
+
+export const query = z.object({
+  id: z.uuid()
+});
+
+export const user = z.object({
+  sub: z.string(),
+  type: z.enum(["client", "contractor", "admin"])
+});
+
+export const adminQuery = z.object({
+  start: z.coerce.date(),
+  end: z.coerce.date()
+});
+
 export const statusFlow = ["new", "inProgress", "terminated"];
 
 export type SignUpResponseSchema = z.infer<typeof signUpResponse>;
@@ -87,3 +112,24 @@ export type updateContractStatusRequestySchema = ZodInfer<
 >;
 
 export type jobsCreationRequestSchema = ZodInfer<typeof jobsCreationRequest>;
+
+export type paymentResponseSchema = ZodInfer<typeof paymentResponse>;
+
+export type balanceRequestSchema = ZodInfer<typeof balanceRequest>;
+
+export type BestProfessionRow = {
+  profession: string | null;
+  earned: string | number;
+};
+
+export type BestClientRow = {
+  id: string;
+  fullName: string;
+  totalPaid: string | number;
+};
+
+export type querySchema = ZodInfer<typeof query>;
+
+export type userSchema = ZodInfer<typeof user>;
+
+export type adminQuerySchema = ZodInfer<typeof adminQuery>;

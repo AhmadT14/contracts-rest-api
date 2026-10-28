@@ -1,17 +1,11 @@
-import { FastifyRequest, FastifyReply } from "fastify";
-import { ZodError } from "zod";
-import {
-  contractsQuery,
-  contractsRequest,
-  contractsResponse,
-  statusFlow,
-  updateContractStatusRequest
-} from "../config/schemas.js";
+import { contractsResponse, statusFlow } from "../config/schemas.js";
 import type {
   contractsRequestSchema,
   contractsResponseSchema,
   contractsQuerySchema,
-  updateContractStatusRequestySchema
+  updateContractStatusRequestySchema,
+  userSchema,
+  querySchema
 } from "../config/schemas.js";
 
 import {
@@ -22,48 +16,29 @@ import {
 } from "../db/repositories/contractsRepository.js";
 
 import { findProfileById } from "../db/repositories/authRepository.js";
-import { UUID } from "node:crypto";
+import {
+  UserNotAuthenticatedError,
+  NotFoundError,
+  ConflictError,
+  UnprocessableEntityError
+} from "../middlewares/errors.js";
 
 export async function contractsCreation(
-  request: FastifyRequest,
-  reply: FastifyReply
+  body: contractsRequestSchema,
+  user: userSchema
 ) {
-  let body: contractsRequestSchema;
-  try {
-    body = contractsRequest.parse(request.body);
-  } catch (error) {
-    if (!(error instanceof ZodError)) {
-      throw error;
-    }
-
-    reply.code(400).send({
-      message: "Invalid request body"
-    });
-    return;
-  }
-
-  const user = request.user;
-
   if (user.type !== "client") {
-    reply.code(403).send({
-      message: "Unauthorized"
-    });
+    throw new UserNotAuthenticatedError("User Not Authenticated");
   }
 
   const contractor = await findProfileById(body.contractorId);
 
   if (!contractor) {
-    reply.code(404).send({
-      message: "Contractor not found"
-    });
-    return;
+    throw new NotFoundError("Contractor not found");
   }
 
   if (contractor.type !== "contractor") {
-    reply.code(422).send({
-      message: "Selected profile is not a contractor"
-    });
-    return;
+    throw new UnprocessableEntityError("Selected profile is not a contractor");
   }
 
   const contract: contractsResponseSchema = await createContract({
@@ -71,83 +46,43 @@ export async function contractsCreation(
     ...body
   });
 
-  const response = contractsResponse.parse(contract);
-
-  reply.code(201).send(response);
-  return;
+  return contract;
 }
 
 export async function getContractById(
-  request: FastifyRequest<{ Params: { id: UUID } }>,
-  reply: FastifyReply
+  user: userSchema,
+  params: { id: string }
 ) {
-  const user = request.user;
-  const contractId = request.params.id;
+  const contractId = params.id;
 
   const contract = await findContractById(contractId, user.sub);
 
   if (!contract) {
-    reply.code(404).send({
-      message: "Contract not found"
-    });
-    return;
+    throw new NotFoundError("Contract not found");
   }
 
-  const response = contractsResponse.parse(contract);
-
-  reply.code(200).send(response);
-  return;
+  return contract;
 }
 
 export async function getContracts(
-  request: FastifyRequest<{ Querystring: contractsQuerySchema }>,
-  reply: FastifyReply
+  query: contractsQuerySchema,
+  user: userSchema
 ) {
-  const user = request.user;
-  const parsedQuery = contractsQuery.safeParse(request.query);
-  if (!parsedQuery.success) {
-    reply.code(400).send({
-      message: "Invalid status"
-    });
-    return;
-  }
-
-  const { status } = parsedQuery.data;
+  const { status } = query;
   const contracts = await findContractsByStatus(status, user.sub);
 
-  const response = contracts.map((contract) =>
-    contractsResponse.parse(contract)
-  );
-
-  reply.code(200).send({ contracts: response });
-  return;
+  return contracts.map((contract) => contractsResponse.parse(contract));
 }
 
 export async function updateContractStatus(
-  request: FastifyRequest<{ Params: { id: UUID } }>,
-  reply: FastifyReply
+  params: querySchema,
+  body: updateContractStatusRequestySchema,
+  user: userSchema
 ) {
-  let body: updateContractStatusRequestySchema;
-  try {
-    body = updateContractStatusRequest.parse(request.body);
-  } catch (error) {
-    if (!(error instanceof ZodError)) {
-      throw error;
-    }
-    reply.code(400).send({
-      message: "Invalid request body"
-    });
-    return;
-  }
-
-  const user = request.user;
-  const contractId = request.params.id;
+  const contractId = params.id;
   const contract = await findContractById(contractId, user.sub);
   if (!contract) {
-    reply.code(404).send({
-      message: "Contract not found"
-    });
-    return;
+    throw new NotFoundError("Contract not found");
   }
   const status = contract.status;
 
@@ -155,21 +90,13 @@ export async function updateContractStatus(
     statusFlow.indexOf(status) >= statusFlow.indexOf(body.status) ||
     statusFlow.indexOf(body.status) - statusFlow.indexOf(status) > 1
   ) {
-    reply.code(409).send({
-      message: "Status transition not allowed"
-    });
-    return;
+    throw new ConflictError("Status transition not allowed");
   }
 
   const update = await updateStatus(user.sub, contractId, status, body.status);
   if (update.affected !== 1) {
-    reply.code(409).send({
-      message: "Contract status changed; retry the request"
-    });
-    return;
+    throw new ConflictError("Contract status changed; retry the request");
   }
-  reply.code(200).send({
-    status: body.status
-  });
-  return;
+
+  return body.status;
 }

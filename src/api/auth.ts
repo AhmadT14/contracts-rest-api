@@ -1,16 +1,45 @@
 import type { FastifyPluginCallback } from "fastify";
 import { signUp, logIn, profile } from "../services/authService.js";
 import { authenticate } from "../middlewares/auth.js";
+import {
+  logInReply,
+  logInRequest,
+  profileResponse,
+  signUpRequest
+} from "../config/schemas.js";
+import { ZodTypeProvider } from "fastify-type-provider-zod";
 
 const authRoutes: FastifyPluginCallback = (fastify, _options, done) => {
-  fastify.post("/signup", (request, reply) => signUp(request, reply));
-  fastify.post("/login", (request, reply) => logIn(request, reply));
-  fastify.get(
+  const typedFastify = fastify.withTypeProvider<ZodTypeProvider>();
+
+  typedFastify.post(
+    "/signup",
+    { schema: { body: signUpRequest } },
+    async (request, reply) => {
+      const response = await signUp(request.body);
+      reply.code(201).send(response);
+    }
+  );
+  typedFastify.post(
+    "/login",
+    { schema: { body: logInRequest } },
+    async (request, reply) => {
+      const { sub, type } = await logIn(request.body);
+      const token = request.server.jwt.sign({ sub, type }, { expiresIn: "1h" });
+      const response = logInReply.parse({
+        token,
+        expiresIn: 3600
+      });
+      reply.code(200).send(response);
+    }
+  );
+  typedFastify.get(
     "/profile",
-    {
-      preHandler: (request, reply) => authenticate(request, reply)
-    },
-    (request, reply) => profile(request, reply)
+    { schema: { response: profileResponse }, onRequest: [authenticate] },
+    async (request, reply) => {
+      const response = await profile(request.user);
+      reply.code(200).send(response);
+    }
   );
 
   done();
