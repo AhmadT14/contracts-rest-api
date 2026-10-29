@@ -21,7 +21,7 @@ import {
   NotFoundError,
   ConflictError,
   UnprocessableEntityError
-} from "../middlewares/errors.js";
+} from "../errors/appErrors.js";
 
 export async function contractsCreation(
   body: contractsRequestSchema,

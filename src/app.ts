@@ -11,7 +11,7 @@ import authRoutes from "./api/auth.js";
 import contractsRoutes from "./api/contracts.js";
 import jobsRoutes from "./api/jobs.js";
 import balanceRoutes from "./api/balance.js";
-import { errorHandler } from "./middlewares/errors.js";
+import { errorHandler, notFoundHandler } from "./errors/errorHandler.js";
 import {
   serializerCompiler,
   validatorCompiler,
@@ -60,6 +60,7 @@ await fastify.register(jobsRoutes);
 await fastify.register(balanceRoutes);
 await fastify.register(adminRoutes);
 fastify.setErrorHandler(errorHandler);
+fastify.setNotFoundHandler(notFoundHandler);
 
 fastify.listen({ host: "0.0.0.0", port: env.SERVER_PORT }, function (err) {
   if (err) {

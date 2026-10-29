@@ -8,7 +8,7 @@ import type {
   paymentResponseSchema
 } from "../../config/schemas.js";
 import { In } from "typeorm";
-import { ConflictError, NotFoundError } from "../../middlewares/errors.js";
+import { ConflictError, NotFoundError } from "../../errors/appErrors.js";
 const getJobRepository = () => AppDataSource.getRepository(Job);
 
 export async function createJob(

@@ -3,7 +3,7 @@ import {
   findBestProfession
 } from "../db/repositories/adminRepository.js";
 import { adminQuerySchema, userSchema } from "../config/schemas.js";
-import { UserForbiddenError } from "../middlewares/errors.js";
+import { UserForbiddenError } from "../errors/appErrors.js";
 
 export async function adminBestProfession(
   user: userSchema,

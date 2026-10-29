@@ -19,7 +19,7 @@ import {
   NotFoundError,
   UnprocessableEntityError,
   UserForbiddenError
-} from "../middlewares/errors.js";
+} from "../errors/appErrors.js";
 
 export async function createJob(
   body: jobsCreationRequestSchema,

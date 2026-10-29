@@ -15,9 +15,9 @@ import argon2 from "argon2";
 import {
   ConflictError,
   NotFoundError,
-  UserNotAuthenticatedError,
-  isUniqueViolation
-} from "../middlewares/errors.js";
+  UserNotAuthenticatedError
+} from "../errors/appErrors.js";
+import { isUniqueViolation } from "../errors/databaseErrors.js";
 
 export const signUp = async (
   body: signUpRequestSchema

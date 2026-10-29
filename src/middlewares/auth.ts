@@ -1,5 +1,5 @@
 import type { FastifyRequest } from "fastify";
-import { UserNotAuthenticatedError } from "./errors.js";
+import { UserNotAuthenticatedError } from "../errors/appErrors.js";
 
 export const authenticate = async (request: FastifyRequest): Promise<void> => {
   const authorization = request.headers.authorization;

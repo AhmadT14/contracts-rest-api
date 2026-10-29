@@ -5,7 +5,7 @@ import {
   ConflictError,
   NotFoundError,
   UserForbiddenError
-} from "../middlewares/errors.js";
+} from "../errors/appErrors.js";
 import { findUserContracts } from "../db/repositories/contractsRepository.js";
 import { findUnpaidJobs } from "../db/repositories/jobsRepository.js";
 import type { Job } from "../db/entities/Job.js";
