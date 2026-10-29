@@ -43,7 +43,7 @@ export async function createJob(
 export async function findJobs(ids: string[], page: number, pageSize: number) {
   const [jobs, total] = await getJobRepository().findAndCount({
     where: { contractId: In(ids) },
-    take: page,
+    take: pageSize,
     skip: (page - 1) * pageSize
   });
   return { jobs: jobs, total: total };
@@ -56,7 +56,7 @@ export async function findUnpaidJobs(
 ) {
   const [jobs, total] = await getJobRepository().findAndCount({
     where: { contractId: In(ids), paid: false },
-    take: page,
+    take: pageSize,
     skip: (page - 1) * pageSize
   });
   return { jobs: jobs, total: total };

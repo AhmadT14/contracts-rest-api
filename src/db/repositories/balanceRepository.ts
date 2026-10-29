@@ -15,7 +15,7 @@ export async function sumUnpaidJobs(clientId: string) {
 export async function depositMoney(
   clientId: string,
   amount: number
-): Promise<number | null> {
+): Promise<number> {
   const result = await AppDataSource.createQueryBuilder()
     .update(Profile)
     .set({ balance: () => `"balance" + :amount` })
@@ -24,5 +24,5 @@ export async function depositMoney(
     .returning(["balance"])
     .execute();
   const row = (result.raw as { balance: string }[])[0];
-  return row ? Number(row.balance) : null;
+  return Number(row.balance);
 }

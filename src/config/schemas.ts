@@ -95,7 +95,7 @@ export const adminQuery = z.object({
   limit: z.coerce.number().positive().optional().default(2)
 });
 
-export const statusFlow = ["new", "inProgress", "terminated"];
+export const statusFlow = ["new", "inProgress", "terminated"] as const;
 
 export type signUpResponseSchema = z.infer<typeof signUpResponse>;
 

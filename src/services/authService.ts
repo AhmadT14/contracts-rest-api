@@ -21,12 +21,13 @@ import { isUniqueViolation } from "../errors/databaseErrors.js";
 export const signUp = async (
   body: signUpRequestSchema
 ): Promise<signUpResponseSchema> => {
-  const passwordHash = await argon2.hash(body.password);
+  const { password, ...profileData } = body;
+  const passwordHash = await argon2.hash(password);
   let profile;
 
   try {
     profile = await createProfile({
-      ...body,
+      ...profileData,
       passwordHash
     });
   } catch (error) {
