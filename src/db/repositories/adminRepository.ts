@@ -36,7 +36,7 @@ export async function findBestProfession(start: Date, end: Date) {
   };
 }
 
-export async function findBestClients(start: Date, end: Date) {
+export async function findBestClients(start: Date, end: Date, limit: number) {
   const rows: unknown = await AppDataSource.getRepository(Payments)
     .createQueryBuilder("payment")
     .innerJoin("payment.payer", "client")
@@ -53,6 +53,7 @@ export async function findBestClients(start: Date, end: Date) {
     .addGroupBy("client.lastName")
     .orderBy("SUM(payment.payment)", "DESC")
     .addOrderBy("client.id", "ASC")
+    .limit(limit)
     .getRawMany<BestClientRow>();
 
   return z

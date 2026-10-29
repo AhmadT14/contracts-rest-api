@@ -55,7 +55,7 @@ fastify.get("/health", async function (request, reply) {
   }
 });
 await fastify.register(authRoutes);
-await fastify.register(contractsRoutes);
+await fastify.register(contractsRoutes, { prefix: "/contracts" });
 await fastify.register(jobsRoutes);
 await fastify.register(balanceRoutes);
 await fastify.register(adminRoutes);

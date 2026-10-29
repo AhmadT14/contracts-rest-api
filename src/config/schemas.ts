@@ -49,11 +49,18 @@ export const contractsResponse = z.object({
   updatedAt: z.coerce.date()
 });
 
-export const contractsQuery = z.object({
-  status: z.enum(["new", "inProgress", "terminated"]).optional()
+export const statusQuery = z.object({
+  status: z.enum(["new", "inProgress", "terminated"]).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20)
 });
 
-export const updateContractStatusRequest = z.object({
+export const pageQuery = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20)
+});
+
+export const status = z.object({
   status: z.enum(["new", "inProgress", "terminated"])
 });
 
@@ -73,7 +80,7 @@ export const balanceRequest = z.object({
   amount: z.coerce.number()
 });
 
-export const query = z.object({
+export const params = z.object({
   id: z.uuid()
 });
 
@@ -84,12 +91,13 @@ export const user = z.object({
 
 export const adminQuery = z.object({
   start: z.coerce.date(),
-  end: z.coerce.date()
+  end: z.coerce.date(),
+  limit: z.coerce.number().positive().optional().default(2)
 });
 
 export const statusFlow = ["new", "inProgress", "terminated"];
 
-export type SignUpResponseSchema = z.infer<typeof signUpResponse>;
+export type signUpResponseSchema = z.infer<typeof signUpResponse>;
 
 export type signUpRequestSchema = ZodInfer<typeof signUpRequest>;
 
@@ -103,13 +111,12 @@ export type contractsRequestSchema = ZodInfer<typeof contractsRequest>;
 
 export type contractsResponseSchema = ZodInfer<typeof contractsResponse>;
 
-export type contractsQuerySchema = ZodInfer<typeof contractsQuery>;
+export type statusQuerySchema = ZodInfer<typeof statusQuery>;
+export type pageQuerySchema = ZodInfer<typeof pageQuery>;
 
 export type ContractStatus = contractsResponseSchema["status"];
 
-export type updateContractStatusRequestySchema = ZodInfer<
-  typeof updateContractStatusRequest
->;
+export type statusSchema = ZodInfer<typeof status>;
 
 export type jobsCreationRequestSchema = ZodInfer<typeof jobsCreationRequest>;
 
@@ -128,7 +135,7 @@ export type BestClientRow = {
   totalPaid: string | number;
 };
 
-export type querySchema = ZodInfer<typeof query>;
+export type paramsSchema = ZodInfer<typeof params>;
 
 export type userSchema = ZodInfer<typeof user>;
 

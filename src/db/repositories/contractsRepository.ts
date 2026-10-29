@@ -1,14 +1,10 @@
 import { AppDataSource } from "../config.js";
 import { Contract } from "../entities/Contract.js";
-import { Profile } from "../entities/Profile.js";
 import {
   contractsRequest,
-  contractsResponseSchema,
-  type ContractStatus,
-  type contractsQuerySchema
+  contractsResponseSchema
 } from "../../config/schemas.js";
 import { z } from "zod";
-import { In } from "typeorm";
 
 const getContractRepository = () => AppDataSource.getRepository(Contract);
 
@@ -21,12 +17,8 @@ export async function createContract(body: CreateContractData) {
 
   newContract.terms = body.terms;
   newContract.status = "new";
-  newContract.client = Object.assign(new Profile(), {
-    id: body.clientId
-  });
-  newContract.contractor = Object.assign(new Profile(), {
-    id: body.contractorId
-  });
+  newContract.clientId = body.clientId;
+  newContract.contractorId = body.contractorId;
 
   return await getContractRepository().save(newContract);
 }
@@ -41,17 +33,24 @@ export async function findContractById(id: string, userId: string) {
 }
 
 export async function findContractsByStatus(
-  status: contractsQuerySchema["status"],
-  userId: string
+  status: Contract["status"] | undefined,
+  userId: string,
+  page: number,
+  pageSize: number
 ) {
-  const statuses: ContractStatus[] = status ? [status] : ["new", "inProgress"];
+  const statusFilter = status ? { status } : {};
 
-  return await getContractRepository().find({
+  const [contracts, total] = await getContractRepository().findAndCount({
     where: [
-      { status: In(statuses), clientId: userId },
-      { status: In(statuses), contractorId: userId }
-    ]
+      { ...statusFilter, clientId: userId },
+      { ...statusFilter, contractorId: userId }
+    ],
+    order: { createdAt: "DESC", id: "ASC" },
+    take: pageSize,
+    skip: (page - 1) * pageSize
   });
+
+  return { contracts, total };
 }
 
 export async function updateStatus(

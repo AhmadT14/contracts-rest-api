@@ -1,7 +1,6 @@
-import { signUpResponse } from "../config/schemas.js";
 import type {
   signUpRequestSchema,
-  SignUpResponseSchema,
+  signUpResponseSchema,
   logInRequestSchema,
   ProfileResponseSchema,
   userSchema
@@ -21,7 +20,7 @@ import { isUniqueViolation } from "../errors/databaseErrors.js";
 
 export const signUp = async (
   body: signUpRequestSchema
-): Promise<SignUpResponseSchema> => {
+): Promise<signUpResponseSchema> => {
   const passwordHash = await argon2.hash(body.password);
   let profile;
 
@@ -34,11 +33,10 @@ export const signUp = async (
     if (isUniqueViolation(error)) {
       throw new ConflictError("Username already exists");
     }
-
     throw error;
   }
 
-  const response: SignUpResponseSchema = signUpResponse.parse({
+  return {
     id: profile.id,
     userName: profile.userName,
     firstName: profile.firstName,
@@ -47,13 +45,10 @@ export const signUp = async (
     type: profile.type,
     balance: profile.balance,
     createdAt: profile.createdAt
-  });
-  return response;
+  };
 };
 
-export const logIn = async (
-  body: logInRequestSchema
-): Promise<{ sub: string; type: "client" | "contractor" }> => {
+export const logIn = async (body: logInRequestSchema): Promise<userSchema> => {
   const profile = await findProfileByUserName(body.userName);
 
   if (!profile) {

@@ -4,7 +4,6 @@ import {
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
-  RelationId,
   CreateDateColumn,
   UpdateDateColumn,
   Check
@@ -38,7 +37,7 @@ export class Job {
   @JoinColumn({ name: "contractId" })
   contract!: Contract;
 
-  @RelationId((job: Job) => job.contract)
+  @Column()
   contractId!: string;
 
   @CreateDateColumn()

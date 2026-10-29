@@ -4,7 +4,6 @@ import {
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
-  RelationId,
   CreateDateColumn,
   UpdateDateColumn
 } from "typeorm";
@@ -15,30 +14,29 @@ export class Contract {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 
-  @Column({ type: "text", nullable: false })
+  @Column({ type: "text" })
   terms!: string;
 
   @Column({
     type: "enum",
     enum: ["new", "inProgress", "terminated"],
-    default: "new",
-    nullable: false
+    default: "new"
   })
   status!: "new" | "inProgress" | "terminated";
+
+  @Column()
+  clientId!: string;
 
   @ManyToOne(() => Profile, { nullable: false })
   @JoinColumn({ name: "clientId" })
   client!: Profile;
 
-  @RelationId((contract: Contract) => contract.client)
-  clientId!: string;
+  @Column()
+  contractorId!: string;
 
   @ManyToOne(() => Profile, { nullable: false })
   @JoinColumn({ name: "contractorId" })
   contractor!: Profile;
-
-  @RelationId((contract: Contract) => contract.contractor)
-  contractorId!: string;
 
   @CreateDateColumn()
   createdAt!: Date;

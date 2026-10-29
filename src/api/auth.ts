@@ -5,7 +5,8 @@ import {
   logInReply,
   logInRequest,
   profileResponse,
-  signUpRequest
+  signUpRequest,
+  signUpResponse
 } from "../config/schemas.js";
 import { ZodTypeProvider } from "fastify-type-provider-zod";
 
@@ -14,7 +15,7 @@ const authRoutes: FastifyPluginCallback = (fastify, _options, done) => {
 
   typedFastify.post(
     "/signup",
-    { schema: { body: signUpRequest } },
+    { schema: { body: signUpRequest, response: { 201: signUpResponse } } },
     async (request, reply) => {
       const response = await signUp(request.body);
       reply.code(201).send(response);
@@ -35,7 +36,10 @@ const authRoutes: FastifyPluginCallback = (fastify, _options, done) => {
   );
   typedFastify.get(
     "/profile",
-    { schema: { response: profileResponse }, onRequest: [authenticate] },
+    {
+      schema: { response: { 200: profileResponse } },
+      onRequest: [authenticate]
+    },
     async (request, reply) => {
       const response = await profile(request.user);
       reply.code(200).send(response);

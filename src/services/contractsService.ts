@@ -2,10 +2,10 @@ import { contractsResponse, statusFlow } from "../config/schemas.js";
 import type {
   contractsRequestSchema,
   contractsResponseSchema,
-  contractsQuerySchema,
-  updateContractStatusRequestySchema,
-  userSchema,
-  querySchema
+  paramsSchema,
+  statusQuerySchema,
+  statusSchema,
+  userSchema
 } from "../config/schemas.js";
 
 import {
@@ -26,7 +26,7 @@ import {
 export async function contractsCreation(
   body: contractsRequestSchema,
   user: userSchema
-) {
+): Promise<contractsResponseSchema> {
   if (user.type !== "client") {
     throw new UserNotAuthenticatedError("User Not Authenticated");
   }
@@ -34,11 +34,11 @@ export async function contractsCreation(
   const contractor = await findProfileById(body.contractorId);
 
   if (!contractor) {
-    throw new NotFoundError("Contractor not found");
+    throw new NotFoundError("Contractor Not Found");
   }
 
   if (contractor.type !== "contractor") {
-    throw new UnprocessableEntityError("Selected profile is not a contractor");
+    throw new UnprocessableEntityError("Selected Profile Is Not a Contractor");
   }
 
   const contract: contractsResponseSchema = await createContract({
@@ -52,37 +52,44 @@ export async function contractsCreation(
 export async function getContractById(
   user: userSchema,
   params: { id: string }
-) {
+): Promise<contractsResponseSchema> {
   const contractId = params.id;
 
   const contract = await findContractById(contractId, user.sub);
 
   if (!contract) {
-    throw new NotFoundError("Contract not found");
+    throw new NotFoundError("Contract Not Found");
   }
 
   return contract;
 }
 
-export async function getContracts(
-  query: contractsQuerySchema,
-  user: userSchema
-) {
-  const { status } = query;
-  const contracts = await findContractsByStatus(status, user.sub);
+export async function getContracts(query: statusQuerySchema, user: userSchema) {
+  const { status, page, pageSize } = query;
+  const { contracts, total } = await findContractsByStatus(
+    status,
+    user.sub,
+    page,
+    pageSize
+  );
 
-  return contracts.map((contract) => contractsResponse.parse(contract));
+  return {
+    contracts: contracts.map((contract) => contractsResponse.parse(contract)),
+    page,
+    pageSize,
+    total
+  };
 }
 
 export async function updateContractStatus(
-  params: querySchema,
-  body: updateContractStatusRequestySchema,
+  params: paramsSchema,
+  body: statusSchema,
   user: userSchema
 ) {
   const contractId = params.id;
   const contract = await findContractById(contractId, user.sub);
   if (!contract) {
-    throw new NotFoundError("Contract not found");
+    throw new NotFoundError("Contract Not Found");
   }
   const status = contract.status;
 
@@ -90,12 +97,12 @@ export async function updateContractStatus(
     statusFlow.indexOf(status) >= statusFlow.indexOf(body.status) ||
     statusFlow.indexOf(body.status) - statusFlow.indexOf(status) > 1
   ) {
-    throw new ConflictError("Status transition not allowed");
+    throw new ConflictError("Status Transition Not Allowed");
   }
 
   const update = await updateStatus(user.sub, contractId, status, body.status);
   if (update.affected !== 1) {
-    throw new ConflictError("Contract status changed; retry the request");
+    throw new ConflictError("Contract Status Changed Before");
   }
 
   return body.status;

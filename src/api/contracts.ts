@@ -6,10 +6,10 @@ import {
   updateContractStatus
 } from "../services/contractsService.js";
 import {
-  contractsQuery,
+  statusQuery,
   contractsRequest,
   contractsResponse,
-  updateContractStatusRequest
+  status
 } from "../config/schemas.js";
 import { authenticate } from "../middlewares/auth.js";
 import { ZodTypeProvider } from "fastify-type-provider-zod";
@@ -19,9 +19,9 @@ const contractsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
   const typedFastify = fastify.withTypeProvider<ZodTypeProvider>();
 
   typedFastify.post(
-    "/contracts",
+    "/",
     {
-      schema: { body: contractsRequest, response: contractsResponse },
+      schema: { body: contractsRequest, response: { 200: contractsResponse } },
       onRequest: [authenticate]
     },
     async (request, reply) => {
@@ -30,11 +30,11 @@ const contractsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
     }
   );
   typedFastify.get(
-    "/contracts/:id",
+    "/:id",
     {
       schema: {
         params: z.object({ id: z.uuid() }),
-        response: contractsResponse
+        response: { 200: contractsResponse }
       },
       onRequest: [authenticate]
     },
@@ -44,22 +44,27 @@ const contractsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
     }
   );
   typedFastify.get(
-    "/contracts",
+    "/",
     {
-      schema: { querystring: contractsQuery },
+      schema: { querystring: statusQuery },
       onRequest: [authenticate]
     },
     async (request, reply) => {
       const response = await getContracts(request.query, request.user);
-      reply.code(200).send({ contracts: response });
+      reply.code(200).send({
+        contracts: response.contracts,
+        page: response.page,
+        pageSize: response.pageSize,
+        total: response.total
+      });
     }
   );
   typedFastify.patch(
-    "/contracts/:id/status",
+    "/:id/status",
     {
       schema: {
         params: z.object({ id: z.uuid() }),
-        body: updateContractStatusRequest
+        body: status
       },
       onRequest: [authenticate]
     },

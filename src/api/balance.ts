@@ -2,7 +2,7 @@ import type { FastifyPluginCallback } from "fastify";
 import { deposit } from "../services/balanceService.js";
 import { authenticate } from "../middlewares/auth.js";
 import { ZodTypeProvider } from "fastify-type-provider-zod";
-import { balanceRequest, query } from "../config/schemas.js";
+import { balanceRequest, params } from "../config/schemas.js";
 
 const balanceRoutes: FastifyPluginCallback = (fastify, _options, done) => {
   const typedFastify = fastify.withTypeProvider<ZodTypeProvider>();
@@ -10,7 +10,7 @@ const balanceRoutes: FastifyPluginCallback = (fastify, _options, done) => {
   typedFastify.post(
     "/balances/deposit/:id",
     {
-      schema: { body: balanceRequest, params: query },
+      schema: { body: balanceRequest, params: params },
       onRequest: [authenticate]
     },
     async (request, reply) => {

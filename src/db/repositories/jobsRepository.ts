@@ -5,38 +5,61 @@ import { Profile } from "../entities/Profile.js";
 import { Payments } from "../entities/Payments.js";
 import type {
   jobsCreationRequestSchema,
-  paymentResponseSchema
+  paymentResponseSchema,
+  userSchema
 } from "../../config/schemas.js";
 import { In } from "typeorm";
-import { ConflictError, NotFoundError } from "../../errors/appErrors.js";
+import {
+  ConflictError,
+  NotFoundError,
+  UnprocessableEntityError
+} from "../../errors/appErrors.js";
 const getJobRepository = () => AppDataSource.getRepository(Job);
 
 export async function createJob(
   body: jobsCreationRequestSchema,
-  contractId: string
+  contractId: string,
+  user: userSchema
 ) {
-  const newjob = new Job();
-  newjob.description = body.description;
-  newjob.price = body.price;
-  newjob.contract = Object.assign(new Contract(), {
-    id: contractId
-  });
+  const newJob = new Job();
+  newJob.description = body.description;
+  newJob.price = body.price;
+  newJob.contractId = contractId;
 
-  return await getJobRepository().save(newjob);
+  return AppDataSource.transaction(async (manager) => {
+    await manager.save(newJob);
+    const result = await manager.update(
+      Contract,
+      { id: contractId, status: In(["new", "inProgress"]), clientId: user.sub },
+      { status: "inProgress" }
+    );
+    if (result.affected === 0) {
+      throw new UnprocessableEntityError("Contract is not open for new jobs");
+    }
+    return await manager.save(newJob);
+  });
 }
 
-export async function findJobs(ids: string[]) {
-  const jobs = await getJobRepository().find({
-    where: { contractId: In(ids) }
+export async function findJobs(ids: string[], page: number, pageSize: number) {
+  const [jobs, total] = await getJobRepository().findAndCount({
+    where: { contractId: In(ids) },
+    take: page,
+    skip: (page - 1) * pageSize
   });
-  return jobs;
+  return { jobs: jobs, total: total };
 }
 
-export async function findUnpaidJobs(ids: string[]) {
-  const jobs = await getJobRepository().find({
-    where: { contractId: In(ids), paid: false }
+export async function findUnpaidJobs(
+  ids: string[],
+  page: number,
+  pageSize: number
+) {
+  const [jobs, total] = await getJobRepository().findAndCount({
+    where: { contractId: In(ids), paid: false },
+    take: page,
+    skip: (page - 1) * pageSize
   });
-  return jobs;
+  return { jobs: jobs, total: total };
 }
 
 export async function findJobForClient(jobId: string, userId: string) {
@@ -46,94 +69,73 @@ export async function findJobForClient(jobId: string, userId: string) {
       contract: {
         clientId: userId
       }
-    },
-    relations: {
-      contract: {
-        client: true,
-        contractor: true
-      }
     }
   });
   return job;
 }
 
-export async function payJob(job: Job): Promise<paymentResponseSchema> {
-  const newPayment = new Payments();
-  const paymentResponse = await AppDataSource.transaction(
-    async (transactionalEntityManager) => {
-      const lockedJob = await transactionalEntityManager.findOne(Job, {
-        where: { id: job.id },
-        relations: {
-          contract: {
-            client: true,
-            contractor: true
-          }
-        },
-        lock: { mode: "pessimistic_write" }
-      });
+export async function payJob(
+  jobId: string,
+  userId: string
+): Promise<paymentResponseSchema> {
+  return await AppDataSource.transaction(async (manager) => {
+    const job = await manager.findOne(Job, {
+      where: { id: jobId, contract: { clientId: userId } },
+      relations: { contract: true },
+      lock: { mode: "pessimistic_write", tables: ["job"] }
+    });
 
-      if (!lockedJob) {
-        throw new NotFoundError("Job not found");
-      }
-      if (lockedJob.paid) {
-        throw new ConflictError("Job already paid");
-      }
+    if (!job) throw new NotFoundError("Job not found");
+    if (job.paid) throw new ConflictError("Job already paid");
 
-      const payer = await transactionalEntityManager.findOne(Profile, {
-        where: { id: lockedJob.contract.clientId },
-        lock: { mode: "pessimistic_write" }
-      });
-      const receiver = await transactionalEntityManager.findOne(Profile, {
-        where: { id: lockedJob.contract.contractorId },
-        lock: { mode: "pessimistic_write" }
-      });
+    const { clientId, contractorId } = job.contract;
 
-      if (!payer || !receiver) {
-        throw new NotFoundError("Payment profile not found");
-      }
-      if (lockedJob.price > payer.balance) {
-        throw new ConflictError("Insufficient funds");
-      }
+    const profiles = await manager.find(Profile, {
+      where: { id: In([clientId, contractorId]) },
+      order: { id: "ASC" },
+      lock: { mode: "pessimistic_write" }
+    });
+    const payer = profiles.find((p) => p.id === clientId);
+    const receiver = profiles.find((p) => p.id === contractorId);
+    if (!payer || !receiver)
+      throw new NotFoundError("Payment profile not found");
 
-      newPayment.jobId = lockedJob.id;
-      newPayment.payerId = payer.id;
-      newPayment.receiverId = receiver.id;
-      newPayment.payment = lockedJob.price;
+    const debit = await manager
+      .createQueryBuilder()
+      .update(Profile)
+      .set({ balance: () => `"balance" - :price` })
+      .where(`id = :id AND "balance" >= :price`, {
+        id: payer.id,
+        price: job.price
+      })
+      .execute();
+    if (!debit.affected) throw new ConflictError("Insufficient funds");
 
-      const payerBalance = payer.balance - lockedJob.price;
+    await manager.increment(Profile, { id: receiver.id }, "balance", job.price);
 
-      await transactionalEntityManager.update(
-        Profile,
-        { id: payer.id },
-        { balance: payerBalance }
-      );
-      await transactionalEntityManager.update(
-        Profile,
-        { id: receiver.id },
-        { balance: receiver.balance + lockedJob.price }
-      );
-      await transactionalEntityManager.update(
-        Job,
-        { id: lockedJob.id },
-        { paid: true, paymentDate: new Date() }
-      );
-      newPayment.status = "completed";
+    await manager.update(
+      Job,
+      { id: job.id },
+      { paid: true, paymentDate: new Date() }
+    );
 
-      const payment = await transactionalEntityManager.save(
-        Payments,
-        newPayment
-      );
+    const payment = await manager.save(Payments, {
+      jobId: job.id,
+      payerId: payer.id,
+      receiverId: receiver.id,
+      payment: job.price,
+      status: "completed"
+    });
 
-      const response: paymentResponseSchema = {
-        paymentId: payment.id,
-        jobId: payment.jobId,
-        amountPaid: payment.payment,
-        payerBalance
-      };
+    const updatedPayer = await manager.findOneByOrFail(Profile, {
+      id: payer.id
+    });
 
-      return response;
-    }
-  );
-
-  return paymentResponse;
+    return {
+      paymentId: payment.id,
+      jobId: payment.jobId,
+      amountPaid: payment.payment,
+      payerBalance: updatedPayer.balance
+    };
+  });
 }

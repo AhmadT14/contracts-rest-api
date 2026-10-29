@@ -10,7 +10,8 @@ import { ZodTypeProvider } from "fastify-type-provider-zod";
 import {
   jobsCreationRequest,
   paymentResponse,
-  query
+  params,
+  pageQuery
 } from "../config/schemas.js";
 
 const jobsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
@@ -21,7 +22,7 @@ const jobsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
     {
       schema: {
         body: jobsCreationRequest,
-        params: query
+        params: params
       },
       onRequest: [authenticate]
     },
@@ -36,24 +37,24 @@ const jobsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
   );
   typedFastify.get(
     "/jobs",
-    { onRequest: [authenticate] },
+    { schema: { querystring: pageQuery }, onRequest: [authenticate] },
     async (request, reply) => {
-      const response = await getJobs(request.user);
-      reply.code(200).send({ jobs: response });
+      const response = await getJobs(request.user, request.query);
+      reply.code(200).send(response);
     }
   );
   typedFastify.get(
     "/jobs/unpaid",
-    { onRequest: [authenticate] },
+    { schema: { querystring: pageQuery }, onRequest: [authenticate] },
     async (request, reply) => {
-      const response = await getUnpaidJobs(request.user);
-      reply.code(200).send({ jobs: response });
+      const response = await getUnpaidJobs(request.user, request.query);
+      reply.code(200).send(response);
     }
   );
   typedFastify.post(
     "/jobs/:id/pay",
     {
-      schema: { params: query, response: paymentResponse },
+      schema: { params: params, response: { 200: paymentResponse } },
       onRequest: [authenticate]
     },
     async (request, reply) => {

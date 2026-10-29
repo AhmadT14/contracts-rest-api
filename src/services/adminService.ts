@@ -20,9 +20,9 @@ export async function adminBestClients(
   user: userSchema,
   query: adminQuerySchema
 ) {
-  const { start, end } = query;
+  const { start, end, limit } = query;
   if (user.type !== "admin") {
     throw new UserForbiddenError("Not Allowed");
   }
-  return await findBestClients(start, end);
+  return await findBestClients(start, end, limit);
 }

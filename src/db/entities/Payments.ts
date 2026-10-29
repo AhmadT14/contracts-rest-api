@@ -4,7 +4,6 @@ import {
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
-  RelationId,
   CreateDateColumn,
   Check
 } from "typeorm";
@@ -18,40 +17,34 @@ export class Payments {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 
+  @Column()
+  payerId!: string;
+
   @ManyToOne(() => Profile, { nullable: false })
   @JoinColumn({ name: "payerId" })
   payer!: Profile;
 
-  @RelationId((payment: Payments) => payment.payer)
-  payerId!: string;
+  @Column()
+  receiverId!: string;
 
   @ManyToOne(() => Profile, { nullable: false })
   @JoinColumn({ name: "receiverId" })
   receiver!: Profile;
 
-  @RelationId((payment: Payments) => payment.receiver)
-  receiverId!: string;
+  @Column()
+  jobId!: string;
 
   @ManyToOne(() => Job, { nullable: false })
   @JoinColumn({ name: "jobId" })
   job!: Job;
 
-  @RelationId((payment: Payments) => payment.job)
-  jobId!: string;
-
-  @Column({
-    type: "decimal",
-    precision: 8,
-    scale: 2,
-    nullable: false
-  })
+  @Column({ type: "decimal", precision: 8, scale: 2 })
   payment!: number;
 
   @Column({
     type: "enum",
     enum: ["completed", "failed"],
-    default: "failed",
-    nullable: false
+    default: "failed"
   })
   status!: "completed" | "failed";
 
