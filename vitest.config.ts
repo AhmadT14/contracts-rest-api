@@ -1,0 +1,48 @@
+import dotenv from "dotenv";
+import swc from "unplugin-swc";
+import { defineConfig } from "vitest/config";
+
+dotenv.config({ quiet: true });
+
+const devUrl =
+  process.env.DB_URL ?? "postgresql://username:pass@localhost:5432/contracts";
+const testDbUrl = process.env.TEST_DB_URL ?? `${devUrl}_test`;
+
+export default defineConfig({
+  plugins: [swc.vite({ module: { type: "es6" } })],
+  test: {
+    globals: true,
+    env: {
+      DB_URL: testDbUrl,
+      JWT_SECRET: "test-secret",
+      SERVER_PORT: "3000",
+      TZ: "UTC"
+    },
+    coverage: {
+      provider: "v8",
+      include: ["src/services/**"],
+      thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 }
+    },
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "unit",
+          include: ["tests/unit/**/*.test.ts"]
+        }
+      },
+      {
+        extends: true,
+        test: {
+          name: "integration",
+          include: ["tests/integration/**/*.test.ts"],
+          globalSetup: ["tests/integration/globalSetup.ts"],
+          setupFiles: ["tests/integration/setup.ts"],
+          fileParallelism: false,
+          testTimeout: 20000,
+          hookTimeout: 30000
+        }
+      }
+    ]
+  }
+});
