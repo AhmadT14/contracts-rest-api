@@ -8,6 +8,8 @@ import {
 import { authenticate } from "../middlewares/auth.js";
 import { ZodTypeProvider } from "fastify-type-provider-zod";
 import {
+  errorResponses,
+  jobResponse,
   jobsCreationRequest,
   jobsPage,
   paymentResponse,
@@ -23,7 +25,11 @@ const jobsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
     {
       schema: {
         body: jobsCreationRequest,
-        params: params
+        params: params,
+        response: {
+          201: jobResponse,
+          ...errorResponses(400, 401, 403, 404, 422)
+        }
       },
       onRequest: [authenticate]
     },
@@ -33,13 +39,16 @@ const jobsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
         request.params,
         request.user
       );
-      reply.code(201).send({ response });
+      reply.code(201).send(response);
     }
   );
   typedFastify.get(
     "/jobs",
     {
-      schema: { querystring: pageQuery, response: { 200: jobsPage } },
+      schema: {
+        querystring: pageQuery,
+        response: { 200: jobsPage, ...errorResponses(400, 401) }
+      },
       onRequest: [authenticate]
     },
     async (request, reply) => {
@@ -50,7 +59,10 @@ const jobsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
   typedFastify.get(
     "/jobs/unpaid",
     {
-      schema: { querystring: pageQuery, response: { 200: jobsPage } },
+      schema: {
+        querystring: pageQuery,
+        response: { 200: jobsPage, ...errorResponses(400, 401) }
+      },
       onRequest: [authenticate]
     },
     async (request, reply) => {
@@ -61,7 +73,13 @@ const jobsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
   typedFastify.post(
     "/jobs/:id/pay",
     {
-      schema: { params: params, response: { 200: paymentResponse } },
+      schema: {
+        params: params,
+        response: {
+          200: paymentResponse,
+          ...errorResponses(400, 401, 404, 409)
+        }
+      },
       onRequest: [authenticate]
     },
     async (request, reply) => {

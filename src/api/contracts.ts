@@ -10,6 +10,7 @@ import {
   contractsRequest,
   contractsPage,
   contractsResponse,
+  errorResponses,
   status
 } from "../config/schemas.js";
 import { authenticate } from "../middlewares/auth.js";
@@ -22,7 +23,13 @@ const contractsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
   typedFastify.post(
     "/",
     {
-      schema: { body: contractsRequest, response: { 201: contractsResponse } },
+      schema: {
+        body: contractsRequest,
+        response: {
+          201: contractsResponse,
+          ...errorResponses(400, 401, 403, 404, 422)
+        }
+      },
       onRequest: [authenticate]
     },
     async (request, reply) => {
@@ -35,7 +42,7 @@ const contractsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
     {
       schema: {
         params: z.object({ id: z.uuid() }),
-        response: { 200: contractsResponse }
+        response: { 200: contractsResponse, ...errorResponses(400, 401, 404) }
       },
       onRequest: [authenticate]
     },
@@ -47,7 +54,10 @@ const contractsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
   typedFastify.get(
     "/",
     {
-      schema: { querystring: statusQuery, response: { 200: contractsPage } },
+      schema: {
+        querystring: statusQuery,
+        response: { 200: contractsPage, ...errorResponses(400, 401) }
+      },
       onRequest: [authenticate]
     },
     async (request, reply) => {
@@ -60,7 +70,8 @@ const contractsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
     {
       schema: {
         params: z.object({ id: z.uuid() }),
-        body: status
+        body: status,
+        response: { 200: status, ...errorResponses(400, 401, 404, 409) }
       },
       onRequest: [authenticate]
     },

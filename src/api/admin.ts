@@ -5,14 +5,28 @@ import {
 } from "../services/adminService.js";
 import { authenticate } from "../middlewares/auth.js";
 import { ZodTypeProvider } from "fastify-type-provider-zod";
-import { adminQuery, bestClientsResponse } from "../config/schemas.js";
+import {
+  adminQuery,
+  bestClientsResponse,
+  bestProfessionResponse,
+  errorResponses
+} from "../config/schemas.js";
 
 const adminRoutes: FastifyPluginCallback = (fastify, _options, done) => {
   const typedFastify = fastify.withTypeProvider<ZodTypeProvider>();
 
   typedFastify.get(
     "/admin/best-profession",
-    { schema: { querystring: adminQuery }, onRequest: [authenticate] },
+    {
+      schema: {
+        querystring: adminQuery,
+        response: {
+          200: bestProfessionResponse,
+          ...errorResponses(400, 401, 403)
+        }
+      },
+      onRequest: [authenticate]
+    },
     async (request, reply) => {
       const response = await adminBestProfession(request.user, request.query);
       reply.code(200).send(response);
@@ -23,7 +37,10 @@ const adminRoutes: FastifyPluginCallback = (fastify, _options, done) => {
     {
       schema: {
         querystring: adminQuery,
-        response: { 200: bestClientsResponse }
+        response: {
+          200: bestClientsResponse,
+          ...errorResponses(400, 401, 403)
+        }
       },
       onRequest: [authenticate]
     },

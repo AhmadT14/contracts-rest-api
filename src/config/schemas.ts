@@ -143,6 +143,35 @@ export const pageOf = <T extends z.ZodType>(item: T) =>
 export const contractsPage = pageOf(contractsResponse);
 export const jobsPage = pageOf(jobResponse);
 
+export const depositResponse = z.object({
+  userId: z.uuid(),
+  newBalance: z.coerce.number()
+});
+
+export const bestProfessionResponse = z.object({
+  profession: z.string().nullable(),
+  earned: z.coerce.number()
+});
+
+export const healthResponse = z.object({
+  status: z.enum(["ok", "unavailable"])
+});
+
+export const errorResponse = z.object({
+  error: z.object({
+    code: z.string(),
+    message: z.string(),
+    details: z.unknown()
+  })
+});
+
+export const errorResponses = <const C extends readonly number[]>(
+  ...codes: C
+) =>
+  Object.fromEntries(
+    [...codes, 500].map((code) => [code, errorResponse])
+  ) as Record<C[number] | 500, typeof errorResponse>;
+
 export const activeStatus = "inProgress" satisfies ContractStatus;
 
 export const allowedTransitions: Record<

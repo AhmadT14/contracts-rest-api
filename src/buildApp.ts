@@ -4,14 +4,18 @@ import Fastify, {
   FastifySerializerCompiler
 } from "fastify";
 import fastifyJwt from "@fastify/jwt";
+import fastifySwagger from "@fastify/swagger";
+import fastifySwaggerUi from "@fastify/swagger-ui";
 import { Pool } from "pg";
 import { env } from "./config/configSchema.js";
+import { healthResponse } from "./config/schemas.js";
 import authRoutes from "./api/auth.js";
 import contractsRoutes from "./api/contracts.js";
 import jobsRoutes from "./api/jobs.js";
 import balanceRoutes from "./api/balance.js";
 import { errorHandler, notFoundHandler } from "./errors/errorHandler.js";
 import {
+  jsonSchemaTransform,
   serializerCompiler,
   validatorCompiler,
   ZodTypeProvider
@@ -39,6 +43,20 @@ export async function buildApp(options: BuildAppOptions = {}) {
     secret: env.JWT_SECRET
   });
 
+  await fastify.register(fastifySwagger, {
+    openapi: {
+      info: { title: "Contracts REST API", version: "1.0.0" },
+      components: {
+        securitySchemes: {
+          bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" }
+        }
+      },
+      security: [{ bearerAuth: [] }]
+    },
+    transform: jsonSchemaTransform
+  });
+  await fastify.register(fastifySwaggerUi, { routePrefix: "/docs" });
+
   const database = new Pool({
     connectionString: options.databaseUrl ?? env.DB_URL,
     connectionTimeoutMillis: 2000
@@ -52,15 +70,24 @@ export async function buildApp(options: BuildAppOptions = {}) {
     await database.end();
   });
 
-  fastify.get("/health", async function (request, reply) {
-    try {
-      await database.query("SELECT 1");
-      reply.code(200).send({ status: "ok" });
-    } catch (error) {
-      fastify.log.error(error, "Database health check failed");
-      reply.code(503).send({ status: "unavailable" });
+  fastify.get(
+    "/health",
+    {
+      schema: {
+        security: [],
+        response: { 200: healthResponse, 503: healthResponse }
+      }
+    },
+    async function (request, reply) {
+      try {
+        await database.query("SELECT 1");
+        reply.code(200).send({ status: "ok" });
+      } catch (error) {
+        fastify.log.error(error, "Database health check failed");
+        reply.code(503).send({ status: "unavailable" });
+      }
     }
-  });
+  );
 
   fastify.setErrorHandler(errorHandler);
   fastify.setNotFoundHandler(notFoundHandler);

@@ -1,6 +1,6 @@
 import { AppDataSource } from "../../src/db/config.js";
 import { Job } from "../../src/db/entities/Job.js";
-import { jobsPage } from "../../src/config/schemas.js";
+import { jobResponse, jobsPage } from "../../src/config/schemas.js";
 import {
   authHeader,
   createClient,
@@ -38,6 +38,13 @@ describe("jobs", () => {
       });
 
       expect(res.statusCode).toBe(201);
+      expect(parseBody(res, jobResponse)).toMatchObject({
+        description: "Logo",
+        price: 120.5,
+        paid: false,
+        paymentDate: null,
+        contractId: contract.id
+      });
       expect(await countJobs()).toBe(1);
     });
 

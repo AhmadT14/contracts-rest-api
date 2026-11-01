@@ -2,6 +2,7 @@ import type { FastifyPluginCallback } from "fastify";
 import { signUp, logIn, profile } from "../services/authService.js";
 import { authenticate } from "../middlewares/auth.js";
 import {
+  errorResponses,
   logInReply,
   logInRequest,
   profileResponse,
@@ -15,7 +16,13 @@ const authRoutes: FastifyPluginCallback = (fastify, _options, done) => {
 
   typedFastify.post(
     "/signup",
-    { schema: { body: signUpRequest, response: { 201: signUpResponse } } },
+    {
+      schema: {
+        security: [],
+        body: signUpRequest,
+        response: { 201: signUpResponse, ...errorResponses(400, 409) }
+      }
+    },
     async (request, reply) => {
       const response = await signUp(request.body);
       reply.code(201).send(response);
@@ -23,7 +30,13 @@ const authRoutes: FastifyPluginCallback = (fastify, _options, done) => {
   );
   typedFastify.post(
     "/login",
-    { schema: { body: logInRequest } },
+    {
+      schema: {
+        security: [],
+        body: logInRequest,
+        response: { 200: logInReply, ...errorResponses(400, 401) }
+      }
+    },
     async (request, reply) => {
       const { sub, type } = await logIn(request.body);
       const token = request.server.jwt.sign({ sub, type }, { expiresIn: "1h" });
@@ -37,7 +50,9 @@ const authRoutes: FastifyPluginCallback = (fastify, _options, done) => {
   typedFastify.get(
     "/profile",
     {
-      schema: { response: { 200: profileResponse } },
+      schema: {
+        response: { 200: profileResponse, ...errorResponses(401, 404) }
+      },
       onRequest: [authenticate]
     },
     async (request, reply) => {

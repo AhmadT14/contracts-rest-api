@@ -2,91 +2,96 @@ Design.md: Contracts REST API
 
 ## 1. Database Schema
 
-All primary keys and foreign keys are `UUID` (v4, generated at insert time). All timestamps are stored as `TIMESTAMP` (UTC). `NUMERIC(p,s)` is used for every monetary column (see Section 4).
+All primary keys and foreign keys are `UUID` (v4, default `uuid_generate_v4()` from the `uuid-ossp` extension). All timestamps are stored as `TIMESTAMP` (UTC). `NUMERIC(p,s)` is used for every monetary column (see Section 4).
 
-### 1.1 PROFILE
+### 1.1 PROFILE (`profile`)
 
-Holds both clients and contractors; the `Type` column distinguishes the two.
+Holds both clients and contractors; the `type` column distinguishes the two.
 
 | Column       | Type                         | Constraints                                       |
 | ------------ | ---------------------------- | ------------------------------------------------- |
-| Id           | UUID                         | Primary Key, default `gen_random_uuid()`          |
-| UserName     | VARCHAR                      | NOT NULL, UNIQUE                                  |
-| PasswordHash | VARCHAR                      | NOT NULL                                          |
-| FirstName    | VARCHAR                      | NOT NULL                                          |
-| LastName     | VARCHAR                      | NOT NULL                                          |
-| Profession   | VARCHAR                      | NULL (contractors use this; optional for clients) |
-| Type         | ENUM('client', 'contractor') | NOT NULL                                          |
-| Balance      | NUMERIC(12,2)                | NOT NULL, DEFAULT 0, CHECK (Balance >= 0)         |
-| CreatedAt    | TIMESTAMP                    | NOT NULL, DEFAULT now()                           |
-| UpdatedAt    | TIMESTAMP                    | NOT NULL, DEFAULT now(), updated on write         |
+| id           | UUID                         | Primary Key, default `uuid_generate_v4()`         |
+| userName     | VARCHAR                      | NOT NULL, UNIQUE                                  |
+| passwordHash | VARCHAR                      | NOT NULL (argon2 hash)                            |
+| firstName    | VARCHAR                      | NOT NULL                                          |
+| lastName     | VARCHAR                      | NOT NULL                                          |
+| profession   | VARCHAR                      | NULL (contractors use this; optional for clients) |
+| type         | ENUM('client', 'contractor') | NOT NULL                                          |
+| balance      | NUMERIC(12,2)                | NOT NULL, DEFAULT 0, CHECK (balance >= 0)         |
+| isAdmin      | BOOLEAN                      | NOT NULL, DEFAULT false                           |
+| createdAt    | TIMESTAMP                    | NOT NULL, DEFAULT now()                           |
+| updatedAt    | TIMESTAMP                    | NOT NULL, DEFAULT now(), updated on write         |
 
 **Keys**
 
-- Primary Key: `Id`
-- Unique: `UserName`
+- Primary Key: `id`
+- Unique: `userName`
 
-### 1.2 CONTRACT
+`isAdmin` is not settable through the API; admins are flagged directly in the database.
+
+### 1.2 CONTRACT (`contracts`)
 
 A contract links one client to one contractor.
 
 | Column       | Type                                    | Constraints                               |
 | ------------ | --------------------------------------- | ----------------------------------------- |
-| Id           | UUID                                    | Primary Key, default `gen_random_uuid()`  |
-| Terms        | TEXT                                    | NOT NULL                                  |
-| Status       | ENUM('new', 'inProgress', 'terminated') | NOT NULL, DEFAULT 'new'                   |
-| ClientId     | UUID                                    | NOT NULL, Foreign Key -> PROFILE(Id)      |
-| ContractorId | UUID                                    | NOT NULL, Foreign Key -> PROFILE(Id)      |
-| CreatedAt    | TIMESTAMP                               | NOT NULL, DEFAULT now()                   |
-| UpdatedAt    | TIMESTAMP                               | NOT NULL, DEFAULT now(), updated on write |
+| id           | UUID                                    | Primary Key, default `uuid_generate_v4()` |
+| terms        | TEXT                                    | NOT NULL                                  |
+| status       | ENUM('new', 'inProgress', 'terminated') | NOT NULL, DEFAULT 'new'                   |
+| clientId     | UUID                                    | NOT NULL, Foreign Key -> PROFILE(id)      |
+| contractorId | UUID                                    | NOT NULL, Foreign Key -> PROFILE(id)      |
+| createdAt    | TIMESTAMP                               | NOT NULL, DEFAULT now()                   |
+| updatedAt    | TIMESTAMP                               | NOT NULL, DEFAULT now(), updated on write |
 
 **Keys**
 
-- Primary Key: `Id`
-- Foreign Key: `ClientId` -> `PROFILE(Id)`
-- Foreign Key: `ContractorId` -> `PROFILE(Id)`
+- Primary Key: `id`
+- Foreign Key: `clientId` -> `PROFILE(id)`
+- Foreign Key: `contractorId` -> `PROFILE(id)`
 
-### 1.3 JOB
+A contract is **active** when its status is `inProgress`.
+
+### 1.3 JOB (`job`)
 
 A unit of work and its price, belonging to one contract.
 
 | Column      | Type         | Constraints                               |
 | ----------- | ------------ | ----------------------------------------- |
-| Id          | UUID         | Primary Key, default `gen_random_uuid()`  |
-| Description | TEXT         | NOT NULL                                  |
-| Price       | NUMERIC(8,2) | NOT NULL, CHECK (Price > 0)               |
-| Paid        | BOOLEAN      | NOT NULL, DEFAULT false                   |
-| PaymentDate | TIMESTAMP    | NULL (set when `Paid` becomes true)       |
-| ContractId  | UUID         | NOT NULL, Foreign Key -> CONTRACT(Id)     |
-| CreatedAt   | TIMESTAMP    | NOT NULL, DEFAULT now()                   |
-| UpdatedAt   | TIMESTAMP    | NOT NULL, DEFAULT now(), updated on write |
+| id          | UUID         | Primary Key, default `uuid_generate_v4()` |
+| description | TEXT         | NOT NULL                                  |
+| price       | NUMERIC(8,2) | NOT NULL, CHECK (price > 0)               |
+| paid        | BOOLEAN      | NOT NULL, DEFAULT false                   |
+| paymentDate | TIMESTAMP    | NULL (set when `paid` becomes true)       |
+| contractId  | UUID         | NOT NULL, Foreign Key -> CONTRACT(id)     |
+| createdAt   | TIMESTAMP    | NOT NULL, DEFAULT now()                   |
+| updatedAt   | TIMESTAMP    | NOT NULL, DEFAULT now(), updated on write |
 
 **Keys**
 
-- Primary Key: `Id`
-- Foreign Key: `ContractId` -> `CONTRACT(Id)`
+- Primary Key: `id`
+- Foreign Key: `contractId` -> `CONTRACT(id)`
 
-### 1.4 PAYMENTS
+### 1.4 PAYMENTS (`payments`)
 
 An append-only record of money moving between two profiles for a given job.
 
-| Column    | Type                                   | Constraints                              |
-| --------- | -------------------------------------- | ---------------------------------------- |
-| Id        | UUID                                   | Primary Key, default `gen_random_uuid()` |
-| Payer     | UUID                                   | NOT NULL, Foreign Key -> PROFILE(Id)     |
-| Receiver  | UUID                                   | NOT NULL, Foreign Key -> PROFILE(Id)     |
-| JobId     | UUID                                   | NOT NULL, Foreign Key -> JOB(Id)         |
-| Payment   | NUMERIC(8,2)                           | NOT NULL, CHECK (Payment > 0)            |
-| Status    | ENUM('pending', 'completed', 'failed') | NOT NULL, DEFAULT 'pending'              |
-| CreatedAt | TIMESTAMP                              | NOT NULL, DEFAULT now()                  |
+| Column     | Type                        | Constraints                               |
+| ---------- | --------------------------- | ----------------------------------------- |
+| id         | UUID                        | Primary Key, default `uuid_generate_v4()` |
+| payerId    | UUID                        | NOT NULL, Foreign Key -> PROFILE(id)      |
+| receiverId | UUID                        | NOT NULL, Foreign Key -> PROFILE(id)      |
+| jobId      | UUID                        | NOT NULL, Foreign Key -> JOB(id)          |
+| payment    | NUMERIC(8,2)                | NOT NULL, CHECK (payment > 0)             |
+| status     | ENUM('completed', 'failed') | NOT NULL, DEFAULT 'failed'                |
+| createdAt  | TIMESTAMP                   | NOT NULL, DEFAULT now()                   |
 
 **Keys**
 
-- Primary Key: `Id`
-- Foreign Key: `Payer` -> `PROFILE(Id)`
-- Foreign Key: `Receiver` -> `PROFILE(Id)`
-- Foreign Key: `JobId` -> `JOB(Id)`
-- Check: `Payer <> Receiver` (a profile cannot pay itself)
+- Primary Key: `id`
+- Foreign Key: `payerId` -> `PROFILE(id)`
+- Foreign Key: `receiverId` -> `PROFILE(id)`
+- Foreign Key: `jobId` -> `JOB(id)`
+- Check: `payerId <> receiverId` (a profile cannot pay itself)
 
 ### 1.5 Relationships
 
@@ -99,7 +104,46 @@ An append-only record of money moving between two profiles for a given job.
 
 ## 2. Endpoints
 
-Error codes used throughout: `400` bad or missing fields, `401` no or invalid auth token, `403` authenticated but not allowed to act on this resource, `404` resource not found, `409` conflict with current state, `422` well-formed request that fails a business rule.
+### 2.1 Conventions
+
+**Authentication**: every endpoint except `/signup`, `/login`, `/health` and `/docs` requires `Authorization: Bearer <jwt>`. The token carries `{ sub: profileId, type }` and expires after 1 hour.
+
+**Status codes**: `400` request fails validation (body, params or query), `401` no or invalid auth token, `403` authenticated but not allowed to perform this action, `404` resource not found (or not visible to the caller), `409` conflict with the current state of the data, `422` well-formed request that targets the wrong kind of resource or a closed contract.
+
+**Error body**: every error response has the same shape:
+
+```json
+{
+  "error": {
+    "code": "STRING_CODE",
+    "message": "Human readable message",
+    "details": {}
+  }
+}
+```
+
+For validation errors (`400`), `code` is `INVALID_REQUEST` and `details` is a list of `{ "path": "string", "message": "string" }`. Unexpected errors return `500` with code `INTERNAL_SERVER_ERROR`.
+
+**Pagination**: list endpoints accept `page` (integer, min 1, default 1) and `pageSize` (integer, 1–100, default 20) and respond with:
+
+```json
+{ "items": [], "page": 1, "pageSize": 20, "total": 0 }
+```
+
+**Money**: monetary values are returned as JSON numbers. Monetary inputs must be positive and have at most 2 decimal places.
+
+### GET /health
+
+- **Who**: anyone (public)
+- **What**: checks that the API can reach the database
+- **Response** `200`: `{ "status": "ok" }`
+- **Errors**: `503` `{ "status": "unavailable" }` when the database cannot be reached
+
+### GET /docs
+
+- **Who**: anyone (public)
+- **What**: Swagger UI for the whole API. The OpenAPI spec is generated at startup from the same Zod schemas the routes use, so it cannot drift from the code. The raw spec is at `GET /docs/json` (and `/docs/yaml`)
+- **Response** `200`: the Swagger UI page
 
 ### POST /signup
 
@@ -108,12 +152,12 @@ Error codes used throughout: `400` bad or missing fields, `401` no or invalid au
 - **Request body**:
   ```json
   {
-    "userName": "string",
-    "password": "string",
+    "userName": "string (3-30 chars)",
+    "password": "string (min 8 chars)",
     "firstName": "string",
     "lastName": "string",
     "type": "client | contractor",
-    "profession": "string"
+    "profession": "string | null (optional)"
   }
   ```
 - **Response** `201`:
@@ -123,13 +167,13 @@ Error codes used throughout: `400` bad or missing fields, `401` no or invalid au
     "userName": "string",
     "firstName": "string",
     "lastName": "string",
-    "profession": "string",
+    "profession": "string | null",
     "type": "client",
-    "balance": 0.0,
+    "balance": 0,
     "createdAt": "ts"
   }
   ```
-- **Errors**: `400` missing/invalid fields, `409` username already taken, `422` password does not meet policy
+- **Errors**: `400` missing/invalid fields (including a password shorter than 8 characters), `409 USERNAME_EXISTS` username already taken
 
 ### POST /login
 
@@ -141,9 +185,9 @@ Error codes used throughout: `400` bad or missing fields, `401` no or invalid au
   ```
 - **Response** `200`:
   ```json
-  { "token": "jwt-string", "expiresIn": "number" }
+  { "token": "jwt-string", "expiresIn": 3600 }
   ```
-- **Errors**: `401` wrong credentials, `422` malformed request
+- **Errors**: `400` malformed request, `401` wrong username or password
 
 ### GET /profile
 
@@ -157,14 +201,14 @@ Error codes used throughout: `400` bad or missing fields, `401` no or invalid au
     "userName": "string",
     "firstName": "string",
     "lastName": "string",
-    "profession": "string",
+    "profession": "string | null",
     "type": "client",
     "balance": "number",
     "createdAt": "ts",
     "updatedAt": "ts"
   }
   ```
-- **Errors**: `401` missing/invalid token
+- **Errors**: `401` missing/invalid token, `404` profile no longer exists
 
 ### POST /contracts
 
@@ -193,53 +237,43 @@ Error codes used throughout: `400` bad or missing fields, `401` no or invalid au
 - **Who**: the client or contractor on that contract
 - **What**: returns one contract, only if the caller is a party to it
 - **Request body**: none
-- **Response** `200`:
-  ```json
-  {
-    "id": "uuid",
-    "terms": "string",
-    "status": "new",
-    "clientId": "uuid",
-    "contractorId": "uuid",
-    "createdAt": "ts",
-    "updatedAt": "ts"
-  }
-  ```
-- **Errors**: `401` not authenticated, `404` contract not found or caller is not a party to it (the two are collapsed into one status so the endpoint does not leak which contracts exist)
+- **Response** `200`: a contract object (same shape as `POST /contracts`)
+- **Errors**: `400` `:id` is not a UUID, `401` not authenticated, `404` contract not found or caller is not a party to it (the two are collapsed into one status so the endpoint does not leak which contracts exist)
 
-### GET /contracts?status=
+### GET /contracts?status=&page=&pageSize=
 
 - **Who**: the logged-in client or contractor
-- **What**: lists the caller's own contracts; defaults to active (non-terminated) contracts only; paginated
+- **What**: lists the caller's own contracts with the given `status`; when `status` is omitted, only active (`inProgress`) contracts are returned; paginated
 - **Request body**: none
-- **Response** `200`:
+- **Response** `200`: a page of contract objects
   ```json
-  {
-    "contracts": [/* contract objects, see above */]
-  }
+  { "items": [/* contract objects */], "page": 1, "pageSize": 20, "total": 0 }
   ```
-- **Errors**: `401` not authenticated, `400` invalid `status` or pagination query parameter
+- **Errors**: `400` invalid `status` or pagination query parameter, `401` not authenticated
 
 ### PATCH /contracts/:id/status
 
 - **Who**: the client or contractor on that contract
-- **What**: moves a contract's status forward (`new` -> `inProgress` -> `terminated`)
+- **What**: changes a contract's status. Allowed transitions: `new -> inProgress`, `new -> terminated`, `inProgress -> terminated`
 - **Request body**:
   ```json
   { "status": "inProgress" }
   ```
-- **Response** `200`: the updated contract object
-- **Errors**: `401` not authenticated, `404` contract not found or caller is not a party, `400` invalid status value, `409` status transition not allowed
+- **Response** `200`:
+  ```json
+  { "status": "inProgress" }
+  ```
+- **Errors**: `400` invalid status value or `:id`, `401` not authenticated, `404` contract not found or caller is not a party, `409 INVALID_STATUS_CHANGE` transition not allowed, or the status changed concurrently
 
 ### POST /contracts/:id/jobs
 
 - **Who**: the contract's client
-- **What**: adds a job to a contract that is not terminated
+- **What**: adds a job to a contract that is `new` or `inProgress`. Adding a job to a `new` contract moves it to `inProgress`
 - **Request body**:
   ```json
-  { "description": "string", "price": "number" }
+  { "description": "string", "price": "number (> 0, max 999999.99, 2 decimals)" }
   ```
-- **Response** `201`: the created job object
+- **Response** `201`: the created job
   ```json
   {
     "id": "uuid",
@@ -252,38 +286,31 @@ Error codes used throughout: `400` bad or missing fields, `401` no or invalid au
     "updatedAt": "ts"
   }
   ```
-- **Errors**: `401` not authenticated, `403` caller is not the contract's client, `404` contract not found, `400` missing/invalid fields, `422` contract is terminated
+- **Errors**: `400` missing/invalid fields, `401` not authenticated, `403` caller is not a client, `404` contract not found or caller is not its client, `422` contract is terminated
 
-### GET /jobs
-
-- **Who**: the logged-in client or contractor
-- **What**: all jobs across the caller's own contracts; paginated
-- **Request body**: none
-- **Response** `200`:
-  ```json
-  {
-    "jobs": [/* job objects */]
-  }
-  ```
-- **Errors**: `401` not authenticated
-
-### GET /jobs/unpaid
+### GET /jobs?page=&pageSize=
 
 - **Who**: the logged-in client or contractor
-- **What**: the caller's unpaid jobs, restricted to jobs on active (non-terminated) contracts
+- **What**: all jobs across the caller's own contracts, any status; paginated
 - **Request body**: none
-- **Response** `200`:
+- **Response** `200`: a page of job objects
   ```json
-  {
-    "jobs": [/* job objects */]
-  }
+  { "items": [/* job objects */], "page": 1, "pageSize": 20, "total": 0 }
   ```
-- **Errors**: `401` not authenticated
+- **Errors**: `400` invalid pagination query parameter, `401` not authenticated
+
+### GET /jobs/unpaid?page=&pageSize=
+
+- **Who**: the logged-in client or contractor
+- **What**: the caller's unpaid jobs, restricted to jobs on active (`inProgress`) contracts; paginated
+- **Request body**: none
+- **Response** `200`: a page of job objects (same shape as `GET /jobs`)
+- **Errors**: `400` invalid pagination query parameter, `401` not authenticated
 
 ### POST /jobs/:id/pay
 
 - **Who**: the contract's client
-- **What**: pays for a job in full; debits the client's balance, credits the contractor's balance, marks the job paid, and writes a `PAYMENTS` row
+- **What**: pays for a job in full, in one transaction: debits the client's balance, credits the contractor's balance, marks the job paid with a `paymentDate`, and writes a `completed` `PAYMENTS` row
 - **Request body**: none
 - **Response** `200`:
   ```json
@@ -294,77 +321,104 @@ Error codes used throughout: `400` bad or missing fields, `401` no or invalid au
     "payerBalance": "number"
   }
   ```
-- **Errors**: `401` not authenticated, `403` caller is not the contract's client, `404` job not found, `400` job already paid, `422` client balance is lower than the job price
+- **Errors**: `400` `:id` is not a UUID, `401` not authenticated, `404` job not found or caller is not the contract's client, `409 JOB_ALREADY_PAID` job already paid, `409 CONTRACT_NOT_ACTIVE` contract is not `inProgress`, `409 INSUFFICIENT_FUNDS` client balance is lower than the job price
 
-### POST /balances/deposit/:userId
+### POST /balances/deposit/:id
 
 - **Who**: that client, acting on their own account
-- **What**: adds money to the caller's own balance
+- **What**: adds money to the caller's own balance. A deposit may not exceed 25% of the total price of the client's unpaid jobs on active contracts
 - **Request body**:
   ```json
-  { "amount": "number" }
+  { "amount": "number (> 0, 2 decimals)" }
   ```
 - **Response** `200`:
   ```json
   { "userId": "uuid", "newBalance": "number" }
   ```
-- **Errors**: `401` not authenticated, `403` `:userId` does not match the caller or caller is not a client, `400` missing/invalid amount, `422` amount exceeds the deposit limit (depositing is capped as a fraction of the sum of the client's unpaid jobs, so this guard enforces that cap)
+- **Errors**: `400` missing/invalid amount or `:id`, `401` not authenticated, `403` caller is not a client, `404` `:id` does not match the caller, `409 DEPOSIT_LIMIT_EXCEEDED` amount is more than the deposit limit
 
 ### GET /admin/best-profession?start=&end=
 
-- **Who**: admin
-- **What**: the contractor profession that earned the most in the given date range
+- **Who**: admin (`isAdmin = true`)
+- **What**: the contractor profession that earned the most from completed payments in the given date range
+- **Query**: `start` and `end` are dates (`YYYY-MM-DD`, UTC); both days are included; `start` must not be after `end`
 - **Request body**: none
 - **Response** `200`:
   ```json
-  { "profession": "string", "totalEarned": "number" }
+  { "profession": "string | null", "earned": "number" }
   ```
-- **Errors**: `401` not authenticated, `403` caller is not admin, `400` missing/invalid start or end, `404` no completed payments in that range
+  When there are no completed payments in the range, the response is `{ "profession": null, "earned": 0 }`.
+- **Errors**: `400` missing/invalid `start` or `end`, `401` not authenticated, `403` caller is not admin
 
 ### GET /admin/best-clients?start=&end=&limit=
 
-- **Who**: admin
-- **What**: the clients who paid the most in the given date range; `limit` defaults to 2
+- **Who**: admin (`isAdmin = true`)
+- **What**: the clients who paid the most from completed payments in the given date range, highest first
+- **Query**: `start` and `end` as in `best-profession`; `limit` is an integer from 1 to 100, default 2
 - **Request body**: none
 - **Response** `200`:
   ```json
-  {
-    "data": [{ "id": "uuid", "fullName": "string", "totalPaid": "number" }]
-  }
+  [{ "id": "uuid", "fullName": "string", "totalPaid": "number" }]
   ```
-- **Errors**: `401` not authenticated, `403` caller is not admin, `400` missing/invalid start, end, or limit
+- **Errors**: `400` missing/invalid `start`, `end` or `limit`, `401` not authenticated, `403` caller is not admin
 
 ---
 
 ## 3. Folder Structure
 
 ```
-.github/workflows/
-src/
-  config/
-    configSchema.ts
-    config.ts
-  app.ts
-  API/
-  db/
-    config.ts
-    entities/
-    repositories/
-    migrations/
-  services/
-  middlewares/
-tests/
-docs/
+.github/workflows/ci.yml       CI pipeline (at the repo root, one level up)
+Contracts_REST_API/
+  src/
+    app.ts                     starts the server
+    buildApp.ts                creates the Fastify app: JWT, Swagger, /health, error handlers, routes
+    api/                       routes: schemas, auth hook, call a service, send the reply
+      auth.ts                  /signup, /login, /profile
+      contracts.ts             /contracts
+      jobs.ts                  /contracts/:id/jobs, /jobs, /jobs/unpaid, /jobs/:id/pay
+      balance.ts               /balances/deposit/:id
+      admin.ts                 /admin/best-profession, /admin/best-clients
+    config/
+      configSchema.ts          environment variable validation (Zod)
+      schemas.ts               request/response Zod schemas, shared types and constants
+    db/
+      config.ts                TypeORM data source
+      entities/                Profile, Contract, Job, Payments
+      repositories/            one file per area; the only place that runs SQL
+      migrations/              schema migrations
+    errors/
+      appErrors.ts             AppError and its subclasses (status code + error code)
+      databaseErrors.ts        Postgres error checks (e.g. unique violation)
+      errorHandler.ts          the one error handler and the 404 handler
+      formatError.ts           turns any error into { error: { code, message, details } }
+    middlewares/
+      auth.ts                  verifies the JWT and sets request.user
+    services/                  business rules, one file per area
+    types/
+      fastify-jwt.d.ts         types for the JWT payload on request.user
+  tests/
+    unit/                      service tests with mocked repositories
+    integration/               HTTP tests (app.inject) against a real *_test database
+      globalSetup.ts           creates the test database and runs migrations
+      setup.ts                 connects and truncates tables before each test
+      helpers.ts               test data factories and auth helpers
+  docker-compose.yml           local PostgreSQL
+  Dockerfile
+  vitest.config.ts             unit and integration test projects, coverage
+  eslint.config.mjs, prettier.config.ts
+  tsconfig.json, tsconfig.build.json
 ```
 
-**Layering, request to response**: `API/` receives the HTTP request and validates its shape, `middlewares/` authenticates and authorizes it, `services/` enforces the business rules and coordinates whatever the rule requires across one or more entities, `repositories/` is the only layer that issues SQL, and `entities/` describes what a row looks like. Nothing above the repository layer talks to the database directly, which keeps the business rules testable without a live DB and keeps the SQL in one place per table.
+**Layering, request to response**: `api/` receives the HTTP request and validates its shape with the Zod schemas from `config/schemas.ts`, `middlewares/` authenticates it, `services/` enforces the business rules and authorization and coordinates whatever the rule requires across one or more entities, `repositories/` is the only layer that issues SQL, and `entities/` describes what a row looks like. Nothing above the repository layer talks to the database directly, which keeps the business rules testable without a live DB and keeps the SQL in one place per table.
 
 ---
 
 ## 4. How Money Is Stored
 
-Every monetary column (`PROFILE.Balance`, `JOB.Price`, `PAYMENTS.Payment`) is a `NUMERIC(p,s)` fixed-point decimal, not `FLOAT`/`DOUBLE`.
+Every monetary column (`PROFILE.balance`, `JOB.price`, `PAYMENTS.payment`) is a `NUMERIC(p,s)` fixed-point decimal, not `FLOAT`/`DOUBLE`.
 
 **Why**: binary floating point cannot represent most base-10 fractions exactly (`0.1 + 0.2 !== 0.3`), so a `FLOAT` balance will drift after enough additions and subtractions, and a client could be shorted or overpaid by fractions of a cent that compound over time. `NUMERIC` stores the value as an exact base-10 number, so arithmetic on it matches what a person would compute by hand.
 
-Declaring the precision and scale on the column (`NUMERIC(12,2)` for balances, `NUMERIC(8,2)` for job prices and payments) makes the two-decimal-place invariant a database-enforced constraint rather than an application convention: an insert or update that tries to store a third decimal place is rejected at the schema level, regardless of which code path wrote it.
+**Precision**: `NUMERIC(12,2)` for balances and `NUMERIC(8,2)` for job prices and payments. Postgres rejects a value that has too many digits before the decimal point, but it silently rounds extra decimal places (`10.005` is stored as `10.01`). Rounding is prevented in the application instead: the Zod `money` schema rejects any amount with more than 2 decimal places, and job prices above `999999.99`, before they reach the database.
+
+**Arithmetic**: balance changes run in SQL (`"balance" + :amount`, `"balance" - :price`), so the database does the decimal math. The `pg` driver returns `NUMERIC` values as strings; they are converted to numbers only when the response is serialized. Comparisons done in JavaScript, like the deposit limit, are done on integer cents to avoid floating-point error.
