@@ -32,12 +32,12 @@ export const signUp = async (
     });
   } catch (error) {
     if (isUniqueViolation(error)) {
-      throw new ConflictError("Username already exists");
+      throw new ConflictError("Username already exists", "USERNAME_EXISTS");
     }
     throw error;
   }
 
-  return {
+  const response: signUpResponseSchema = {
     id: profile.id,
     userName: profile.userName,
     firstName: profile.firstName,
@@ -47,6 +47,7 @@ export const signUp = async (
     balance: profile.balance,
     createdAt: profile.createdAt
   };
+  return response;
 };
 
 export const logIn = async (body: logInRequestSchema): Promise<userSchema> => {
@@ -73,8 +74,7 @@ export const profile = async (
   if (!profile) {
     throw new NotFoundError("Profile not found");
   }
-
-  return {
+  const response: ProfileResponseSchema = {
     id: profile.id,
     userName: profile.userName,
     firstName: profile.firstName,
@@ -85,4 +85,6 @@ export const profile = async (
     createdAt: profile.createdAt,
     updatedAt: profile.updatedAt
   };
+
+  return response;
 };

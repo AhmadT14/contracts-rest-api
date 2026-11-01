@@ -8,6 +8,7 @@ import {
 import {
   statusQuery,
   contractsRequest,
+  contractsPage,
   contractsResponse,
   status
 } from "../config/schemas.js";
@@ -21,12 +22,12 @@ const contractsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
   typedFastify.post(
     "/",
     {
-      schema: { body: contractsRequest, response: { 200: contractsResponse } },
+      schema: { body: contractsRequest, response: { 201: contractsResponse } },
       onRequest: [authenticate]
     },
     async (request, reply) => {
       const response = await contractsCreation(request.body, request.user);
-      reply.code(200).send(response);
+      reply.code(201).send(response);
     }
   );
   typedFastify.get(
@@ -46,17 +47,12 @@ const contractsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
   typedFastify.get(
     "/",
     {
-      schema: { querystring: statusQuery },
+      schema: { querystring: statusQuery, response: { 200: contractsPage } },
       onRequest: [authenticate]
     },
     async (request, reply) => {
       const response = await getContracts(request.query, request.user);
-      reply.code(200).send({
-        contracts: response.contracts,
-        page: response.page,
-        pageSize: response.pageSize,
-        total: response.total
-      });
+      reply.code(200).send(response);
     }
   );
   typedFastify.patch(

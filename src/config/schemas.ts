@@ -35,16 +35,16 @@ export const logInReply = z.object({
 });
 
 export const contractsRequest = z.object({
-  contractorId: z.string(),
+  contractorId: z.uuid(),
   terms: z.string()
 });
 
 export const contractsResponse = z.object({
-  id: z.string(),
+  id: z.uuid(),
   terms: z.string(),
   status: z.enum(["new", "inProgress", "terminated"]),
-  clientId: z.string(),
-  contractorId: z.string(),
+  clientId: z.uuid(),
+  contractorId: z.uuid(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date()
 });
@@ -64,20 +64,31 @@ export const status = z.object({
   status: z.enum(["new", "inProgress", "terminated"])
 });
 
+// A positive amount with at most 2 decimals. Checked on the cent value because
+// floats can't hold most decimals exactly (10.01 * 100 = 1000.9999999999999).
+const money = z.coerce
+  .number()
+  .positive()
+  .refine(
+    (amount) => Math.abs(amount * 100 - Math.round(amount * 100)) < 1e-6,
+    "Must have at most 2 decimal places"
+  );
+
 export const jobsCreationRequest = z.object({
   description: z.string(),
-  price: z.coerce.number()
+  // job.price is NUMERIC(8,2)
+  price: money.refine((price) => price <= 999_999.99, "Price is too large")
 });
 
 export const paymentResponse = z.object({
-  paymentId: z.string(),
-  jobId: z.string(),
+  paymentId: z.uuid(),
+  jobId: z.uuid(),
   amountPaid: z.coerce.number(),
   payerBalance: z.coerce.number()
 });
 
 export const balanceRequest = z.object({
-  amount: z.coerce.number()
+  amount: money
 });
 
 export const params = z.object({
@@ -85,17 +96,63 @@ export const params = z.object({
 });
 
 export const user = z.object({
-  sub: z.string(),
-  type: z.enum(["client", "contractor", "admin"])
+  sub: z.uuid(),
+  type: z.enum(["client", "contractor"])
 });
 
-export const adminQuery = z.object({
-  start: z.coerce.date(),
-  end: z.coerce.date(),
-  limit: z.coerce.number().positive().optional().default(2)
+const day = z.iso.date().transform((value) => new Date(value));
+
+export const adminQuery = z
+  .object({
+    start: day,
+    end: day,
+    limit: z.coerce.number().int().positive().max(100).default(2)
+  })
+  .refine((query) => query.start <= query.end, {
+    message: "start must not be after end",
+    path: ["start"]
+  });
+
+export const bestClientsResponse = z.array(
+  z.object({
+    id: z.uuid(),
+    fullName: z.string(),
+    totalPaid: z.coerce.number()
+  })
+);
+
+export const jobResponse = z.object({
+  id: z.uuid(),
+  description: z.string(),
+  price: z.coerce.number(),
+  paid: z.boolean(),
+  paymentDate: z.coerce.date().nullable(),
+  contractId: z.uuid(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date()
 });
 
-export const statusFlow = ["new", "inProgress", "terminated"] as const;
+export const pageOf = <T extends z.ZodType>(item: T) =>
+  z.object({
+    items: z.array(item),
+    page: z.number().int(),
+    pageSize: z.number().int(),
+    total: z.number().int()
+  });
+
+export const contractsPage = pageOf(contractsResponse);
+export const jobsPage = pageOf(jobResponse);
+
+export const activeStatus = "inProgress" satisfies ContractStatus;
+
+export const allowedTransitions: Record<
+  ContractStatus,
+  readonly ContractStatus[]
+> = {
+  new: ["inProgress", "terminated"],
+  inProgress: ["terminated"],
+  terminated: []
+};
 
 export type signUpResponseSchema = z.infer<typeof signUpResponse>;
 
@@ -132,7 +189,7 @@ export type BestProfessionRow = {
 export type BestClientRow = {
   id: string;
   fullName: string;
-  totalPaid: string | number;
+  totalPaid: number;
 };
 
 export type paramsSchema = ZodInfer<typeof params>;
@@ -140,3 +197,5 @@ export type paramsSchema = ZodInfer<typeof params>;
 export type userSchema = ZodInfer<typeof user>;
 
 export type adminQuerySchema = ZodInfer<typeof adminQuery>;
+
+export type bestClientsResponseSchema = ZodInfer<typeof bestClientsResponse>;

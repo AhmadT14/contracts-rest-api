@@ -1,4 +1,8 @@
-import { contractsResponse, statusFlow } from "../config/schemas.js";
+import {
+  activeStatus,
+  allowedTransitions,
+  contractsResponse
+} from "../config/schemas.js";
 import type {
   contractsRequestSchema,
   contractsResponseSchema,
@@ -17,7 +21,7 @@ import {
 
 import { findProfileById } from "../db/repositories/authRepository.js";
 import {
-  UserNotAuthenticatedError,
+  UserForbiddenError,
   NotFoundError,
   ConflictError,
   UnprocessableEntityError
@@ -28,7 +32,7 @@ export async function contractsCreation(
   user: userSchema
 ): Promise<contractsResponseSchema> {
   if (user.type !== "client") {
-    throw new UserNotAuthenticatedError("User Not Authenticated");
+    throw new UserForbiddenError("Only clients can create contracts");
   }
 
   const contractor = await findProfileById(body.contractorId);
@@ -65,7 +69,7 @@ export async function getContractById(
 }
 
 export async function getContracts(query: statusQuerySchema, user: userSchema) {
-  const { status, page, pageSize } = query;
+  const { status = activeStatus, page, pageSize } = query;
   const { contracts, total } = await findContractsByStatus(
     status,
     user.sub,
@@ -74,7 +78,7 @@ export async function getContracts(query: statusQuerySchema, user: userSchema) {
   );
 
   return {
-    contracts: contracts.map((contract) => contractsResponse.parse(contract)),
+    items: contracts.map((contract) => contractsResponse.parse(contract)),
     page,
     pageSize,
     total
@@ -93,17 +97,20 @@ export async function updateContractStatus(
   }
   const status = contract.status;
 
-  if (
-    statusFlow.indexOf(status) >= statusFlow.indexOf(body.status) ||
-    statusFlow.indexOf(body.status) - statusFlow.indexOf(status) > 1
-  ) {
-    throw new ConflictError("Status Transition Not Allowed");
+  if (!allowedTransitions[status].includes(body.status)) {
+    throw invalidStatusChange(
+      `Cannot change status from ${status} to ${body.status}`
+    );
   }
 
   const update = await updateStatus(user.sub, contractId, status, body.status);
   if (update.affected !== 1) {
-    throw new ConflictError("Contract Status Changed Before");
+    throw invalidStatusChange("Contract status changed, try again");
   }
 
   return body.status;
+}
+
+function invalidStatusChange(message: string) {
+  return new ConflictError(message, "INVALID_STATUS_CHANGE");
 }

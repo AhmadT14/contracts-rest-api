@@ -9,6 +9,7 @@ import type {
   userSchema
 } from "../../config/schemas.js";
 import { In } from "typeorm";
+import { activeStatus } from "../../config/schemas.js";
 import {
   ConflictError,
   NotFoundError,
@@ -86,7 +87,13 @@ export async function payJob(
     });
 
     if (!job) throw new NotFoundError("Job not found");
-    if (job.paid) throw new ConflictError("Job already paid");
+    if (job.paid)
+      throw new ConflictError("Job already paid", "JOB_ALREADY_PAID");
+    if (job.contract.status !== activeStatus)
+      throw new ConflictError(
+        `Contract is ${job.contract.status}, not ${activeStatus}`,
+        "CONTRACT_NOT_ACTIVE"
+      );
 
     const { clientId, contractorId } = job.contract;
 
@@ -109,7 +116,8 @@ export async function payJob(
         price: job.price
       })
       .execute();
-    if (!debit.affected) throw new ConflictError("Insufficient funds");
+    if (!debit.affected)
+      throw new ConflictError("Insufficient funds", "INSUFFICIENT_FUNDS");
 
     await manager.increment(Profile, { id: receiver.id }, "balance", job.price);
 
@@ -130,12 +138,12 @@ export async function payJob(
     const updatedPayer = await manager.findOneByOrFail(Profile, {
       id: payer.id
     });
-
-    return {
+    const response = {
       paymentId: payment.id,
       jobId: payment.jobId,
       amountPaid: payment.payment,
       payerBalance: updatedPayer.balance
     };
+    return response;
   });
 }

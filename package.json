@@ -9,6 +9,9 @@
     "build": "npx tsc -p tsconfig.build.json",
     "typecheck": "npx tsc --noEmit",
     "test": "npx vitest run --passWithNoTests",
+    "test:unit": "npx vitest run --project unit",
+    "test:integration": "npx vitest run --project integration",
+    "test:coverage": "npx vitest run --coverage",
     "dev": "npm run build && node dist/app.js",
     "migration:generate": "npm run build && typeorm migration:generate ./src/db/migrations/CreateInitialSchema -d ./dist/db/config.js",
     "migrate": "npm run build && typeorm migration:run -d ./dist/db/config.js"
@@ -20,13 +23,16 @@
   "strict": true,
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@swc/core": "^1.16.20",
     "@types/node": "^26.6.5",
     "@types/pg": "^8.23.1",
+    "@vitest/coverage-v8": "^5.0.5",
     "eslint": "^10.13.0",
     "eslint-config-prettier": "^10.1.8",
     "prettier": "^3.9.10",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.72.0",
+    "unplugin-swc": "^2.0.0",
     "vite": "^8.3.5",
     "vitest": "^5.0.5"
   },

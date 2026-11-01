@@ -44,6 +44,13 @@ export class Profile {
   })
   balance!: number;
 
+  @Column({
+    type: "boolean",
+    default: false,
+    nullable: false
+  })
+  isAdmin!: boolean;
+
   @CreateDateColumn()
   createdAt!: Date;
 

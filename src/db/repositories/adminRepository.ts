@@ -1,9 +1,18 @@
 import { AppDataSource } from "../config.js";
 import { Payments } from "../entities/Payments.js";
 import type { BestClientRow, BestProfessionRow } from "../../config/schemas.js";
-import { z } from "zod";
+import { Profile } from "../entities/Profile.js";
 
-export async function findBestProfession(start: Date, end: Date) {
+const getProfileRepository = () => AppDataSource.getRepository(Profile);
+
+export async function isAdmin(profileId: string) {
+  const profile = await getProfileRepository().findOne({
+    where: { id: profileId, isAdmin: true }
+  });
+  return profile;
+}
+
+export async function findBestProfession(start: Date, endExclusive: Date) {
   const result = await AppDataSource.getRepository(Payments)
     .createQueryBuilder("payment")
     .innerJoin("payment.receiver", "contractor")
@@ -13,7 +22,7 @@ export async function findBestProfession(start: Date, end: Date) {
       status: "completed"
     })
     .andWhere("payment.createdAt >= :start", { start })
-    .andWhere("payment.createdAt < :end", { end })
+    .andWhere("payment.createdAt < :endExclusive", { endExclusive })
     .andWhere("contractor.type = :type", {
       type: "contractor"
     })
@@ -36,8 +45,12 @@ export async function findBestProfession(start: Date, end: Date) {
   };
 }
 
-export async function findBestClients(start: Date, end: Date, limit: number) {
-  const rows: unknown = await AppDataSource.getRepository(Payments)
+export async function findBestClients(
+  start: Date,
+  endExclusive: Date,
+  limit: number
+) {
+  const rows = await AppDataSource.getRepository(Payments)
     .createQueryBuilder("payment")
     .innerJoin("payment.payer", "client")
     .select("client.id", "id")
@@ -47,22 +60,13 @@ export async function findBestClients(start: Date, end: Date, limit: number) {
       status: "completed"
     })
     .andWhere("payment.createdAt >= :start", { start })
-    .andWhere("payment.createdAt < :end", { end })
+    .andWhere("payment.createdAt < :endExclusive", { endExclusive })
     .groupBy("client.id")
-    .addGroupBy("client.firstName")
-    .addGroupBy("client.lastName")
+    .addGroupBy("client.id")
     .orderBy("SUM(payment.payment)", "DESC")
     .addOrderBy("client.id", "ASC")
     .limit(limit)
     .getRawMany<BestClientRow>();
 
-  return z
-    .array(
-      z.object({
-        id: z.string(),
-        fullName: z.string(),
-        totalPaid: z.coerce.number()
-      })
-    )
-    .parse(rows);
+  return rows;
 }

@@ -9,6 +9,7 @@ import { authenticate } from "../middlewares/auth.js";
 import { ZodTypeProvider } from "fastify-type-provider-zod";
 import {
   jobsCreationRequest,
+  jobsPage,
   paymentResponse,
   params,
   pageQuery
@@ -37,7 +38,10 @@ const jobsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
   );
   typedFastify.get(
     "/jobs",
-    { schema: { querystring: pageQuery }, onRequest: [authenticate] },
+    {
+      schema: { querystring: pageQuery, response: { 200: jobsPage } },
+      onRequest: [authenticate]
+    },
     async (request, reply) => {
       const response = await getJobs(request.user, request.query);
       reply.code(200).send(response);
@@ -45,7 +49,10 @@ const jobsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
   );
   typedFastify.get(
     "/jobs/unpaid",
-    { schema: { querystring: pageQuery }, onRequest: [authenticate] },
+    {
+      schema: { querystring: pageQuery, response: { 200: jobsPage } },
+      onRequest: [authenticate]
+    },
     async (request, reply) => {
       const response = await getUnpaidJobs(request.user, request.query);
       reply.code(200).send(response);
