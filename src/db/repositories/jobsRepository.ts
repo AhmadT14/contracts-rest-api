@@ -7,6 +7,7 @@ import type { JobCreationRequest, JwtUser } from "../../config/schemas.js";
 import { EntityManager, In, type FindOptionsWhere } from "typeorm";
 import { ConflictError } from "../../errors/appErrors.js";
 import { ERROR_CODES } from "../../config/domain/constants.js";
+import { activeStatus } from "../../config/domain/contractStatus.js";
 
 const getJobRepository = () => AppDataSource.getRepository(Job);
 
@@ -41,23 +42,31 @@ export async function createJob(
 }
 
 export async function findJobs(
-  ids: string[],
+  userId: string,
   page: number,
   pageSize: number,
   unpaidOnly = false
 ) {
-  const where: FindOptionsWhere<Job> = { contractId: In(ids) };
+  let where: FindOptionsWhere<Job>[];
   if (unpaidOnly) {
-    where.paid = false;
+    where = [
+      { paid: false, contract: { status: activeStatus, clientId: userId } },
+      { paid: false, contract: { status: activeStatus, contractorId: userId } }
+    ];
+  } else {
+    where = [
+      { contract: { clientId: userId } },
+      { contract: { contractorId: userId } }
+    ];
   }
 
   const [jobs, total] = await getJobRepository().findAndCount({
     where,
+    order: { createdAt: "DESC", id: "ASC" },
     take: pageSize,
-    skip: (page - 1) * pageSize,
-    order: { createdAt: "DESC", id: "ASC" }
+    skip: (page - 1) * pageSize
   });
-  return { jobs: jobs, total: total };
+  return { jobs, total };
 }
 
 export async function lockJobForClient(
@@ -88,14 +97,17 @@ export async function debitIfSufficient(
   manager: EntityManager,
   id: string,
   amount: number
-) {
+): Promise<number | null> {
   const result = await manager
     .createQueryBuilder()
     .update(Profile)
     .set({ balance: () => `"balance" - :amount` })
     .where(`id = :id AND "balance" >= :amount`, { id, amount })
+    .returning(["balance"])
     .execute();
-  return result.affected === 1;
+  if (result.affected !== 1) return null;
+  const row = (result.raw as { balance: string }[])[0];
+  return Number(row.balance);
 }
 
 export async function credit(
@@ -128,9 +140,4 @@ export async function insertPayment(
     amount,
     status: "completed"
   });
-}
-
-export async function findProfileBalance(manager: EntityManager, id: string) {
-  const profile = await manager.findOneByOrFail(Profile, { id });
-  return profile.balance;
 }

@@ -92,51 +92,23 @@ describe("createJob", () => {
 });
 
 describe("getJobs", () => {
-  it("looks up jobs on all of the user's contracts", async () => {
-    vi.mocked(contractsRepo.findUserContracts).mockResolvedValue([
-      contract("a", "new"),
-      contract("b", "terminated")
-    ]);
-    vi.mocked(jobsRepo.findJobs).mockResolvedValue({ jobs: [], total: 0 });
-
-    await getJobs(client, paging);
-
-    expect(jobsRepo.findJobs).toHaveBeenCalledWith(["a", "b"], 1, 20, false);
-  });
-
-  it("returns an empty page when the user has no contracts", async () => {
-    vi.mocked(contractsRepo.findUserContracts).mockResolvedValue([]);
+  it("asks for a page of all the user's jobs", async () => {
+    vi.mocked(jobsRepo.findJobs).mockResolvedValue({ jobs: [], total: 7 });
 
     const result = await getJobs(client, { page: 2, pageSize: 5 });
 
-    expect(result).toEqual({ items: [], page: 2, pageSize: 5, total: 0 });
-    expect(jobsRepo.findJobs).not.toHaveBeenCalled();
+    expect(jobsRepo.findJobs).toHaveBeenCalledWith(CLIENT_ID, 2, 5, false);
+    expect(result).toEqual({ items: [], page: 2, pageSize: 5, total: 7 });
   });
 });
 
 describe("getUnpaidJobs", () => {
-  it("only looks at active (in_progress) contracts", async () => {
-    vi.mocked(contractsRepo.findUserContracts).mockResolvedValue([
-      contract("new-one", "new"),
-      contract("active", "in_progress"),
-      contract("ended", "terminated")
-    ]);
+  it("asks for unpaid jobs only", async () => {
     vi.mocked(jobsRepo.findJobs).mockResolvedValue({ jobs: [], total: 0 });
 
     await getUnpaidJobs(contractor, paging);
 
-    expect(jobsRepo.findJobs).toHaveBeenCalledWith(["active"], 1, 20, true);
-  });
-
-  it("returns an empty page when no contract is active", async () => {
-    vi.mocked(contractsRepo.findUserContracts).mockResolvedValue([
-      contract("ended", "terminated")
-    ]);
-
-    const result = await getUnpaidJobs(client, paging);
-
-    expect(result).toEqual({ items: [], page: 1, pageSize: 20, total: 0 });
-    expect(jobsRepo.findJobs).not.toHaveBeenCalled();
+    expect(jobsRepo.findJobs).toHaveBeenCalledWith(CONTRACTOR_ID, 1, 20, true);
   });
 });
 
@@ -158,13 +130,12 @@ describe("payJob", () => {
       { id: CLIENT_ID } as Profile,
       { id: CONTRACTOR_ID } as Profile
     ]);
-    vi.mocked(jobsRepo.debitIfSufficient).mockResolvedValue(true);
+    vi.mocked(jobsRepo.debitIfSufficient).mockResolvedValue(90);
     vi.mocked(jobsRepo.insertPayment).mockResolvedValue({
       id: PAYMENT_ID,
       jobId: JOB_ID,
       amount: 10
     } as Payments);
-    vi.mocked(jobsRepo.findProfileBalance).mockResolvedValue(0);
   });
 
   const expectNothingWritten = () => {
@@ -178,7 +149,7 @@ describe("payJob", () => {
       paymentId: PAYMENT_ID,
       jobId: JOB_ID,
       amountPaid: 10,
-      payerBalance: 0
+      payerBalance: 90
     });
 
     expect(jobsRepo.lockJobForClient).toHaveBeenCalledWith(
@@ -260,7 +231,7 @@ describe("payJob", () => {
   );
 
   it("rejects the payment when the debit finds too little money", async () => {
-    vi.mocked(jobsRepo.debitIfSufficient).mockResolvedValue(false);
+    vi.mocked(jobsRepo.debitIfSufficient).mockResolvedValue(null);
 
     await expect(payJob(client, JOB_ID)).rejects.toMatchObject({
       code: "INSUFFICIENT_FUNDS"

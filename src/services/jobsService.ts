@@ -11,16 +11,12 @@ import {
   credit,
   debitIfSufficient,
   findJobs,
-  findProfileBalance,
   insertPayment,
   lockJobForClient,
   lockProfiles,
   markPaid
 } from "../db/repositories/jobsRepository.js";
-import {
-  findContractById,
-  findUserContracts
-} from "../db/repositories/contractsRepository.js";
+import { findContractById } from "../db/repositories/contractsRepository.js";
 import {
   ConflictError,
   NotFoundError,
@@ -53,33 +49,19 @@ export async function createJob(
 }
 
 export async function getJobs(user: JwtUser, query: PageQuery) {
-  const contracts = await findUserContracts(user.sub);
-  const ids = contracts.map((contract) => contract.id);
-  return jobsPage(ids, query);
+  return jobsPage(user, query, false);
 }
 
 export async function getUnpaidJobs(user: JwtUser, query: PageQuery) {
-  const contracts = await findUserContracts(user.sub);
-  const ids = contracts
-    .filter((contract) => contract.status === activeStatus)
-    .map((contract) => contract.id);
-  return jobsPage(ids, query, true);
+  return jobsPage(user, query, true);
 }
 
 async function jobsPage(
-  contractIds: string[],
+  user: JwtUser,
   { page, pageSize }: PageQuery,
-  unpaidOnly = false
+  unpaidOnly: boolean
 ) {
-  if (contractIds.length === 0) {
-    return { items: [], page, pageSize, total: 0 };
-  }
-  const { jobs, total } = await findJobs(
-    contractIds,
-    page,
-    pageSize,
-    unpaidOnly
-  );
+  const { jobs, total } = await findJobs(user.sub, page, pageSize, unpaidOnly);
   return { items: jobs, page, pageSize, total };
 }
 
@@ -108,7 +90,8 @@ export async function payJob(
     if (!payer || !receiver)
       throw new NotFoundError("Payment profile not found");
 
-    if (!(await debitIfSufficient(manager, clientId, job.price)))
+    const payerBalance = await debitIfSufficient(manager, clientId, job.price);
+    if (payerBalance === null)
       throw new ConflictError(
         "Insufficient funds",
         ERROR_CODES.INSUFFICIENT_FUNDS
@@ -129,7 +112,7 @@ export async function payJob(
       paymentId: payment.id,
       jobId: payment.jobId,
       amountPaid: payment.amount,
-      payerBalance: await findProfileBalance(manager, clientId)
+      payerBalance
     };
     return response;
   });
