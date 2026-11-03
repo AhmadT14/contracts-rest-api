@@ -6,12 +6,14 @@ import {
   PrimaryGeneratedColumn,
   CreateDateColumn,
   UpdateDateColumn,
-  Check
+  Check,
+  Index
 } from "typeorm";
 import { Contract } from "./Contract.js";
 
 @Entity("job")
 @Check(`"price" > 0`)
+@Index("IDX_job_contractId", ["contractId"])
 export class Job {
   @PrimaryGeneratedColumn("uuid")
   id!: string;

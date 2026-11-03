@@ -131,6 +131,55 @@ curl "localhost:3000/admin/best-clients?start=2026-01-01&end=2026-01-31&limit=3"
   -H "Authorization: Bearer $ADMIN_TOKEN"
 ```
 
+### Indexes
+
+The `AddIndexes` migration adds:
+
+| Index                                                  | Used by                                     |
+| ------------------------------------------------------ | ------------------------------------------- |
+| `payments ("createdAt")` where `status = 'completed'`  | The date-range filter in both admin queries |
+| `payments ("payerId")`, `payments ("receiverId")`      | Joining payments to clients and contractors |
+| `contracts ("clientId")`, `contracts ("contractorId")` | Finding a user's contracts                  |
+| `job ("contractId")`                                   | Listing a contract's jobs                   |
+
+With only the seed's 14 payments, Postgres reads the whole table no matter what, because that's cheaper than using an index. To get a meaningful plan, first copy the seeded payments into roughly 200,000 rows spread over two years (only do this on a throwaway database):
+
+```sql
+INSERT INTO payments ("payerId", "receiverId", "jobId", payment, status, "createdAt")
+SELECT p."payerId", p."receiverId", p."jobId", p.payment,
+       CASE WHEN random() < 0.8 THEN 'completed' ELSE 'failed' END::payments_status_enum,
+       timestamp '2025-01-01' + random() * interval '730 days'
+FROM payments p, generate_series(1, 15000);
+ANALYZE payments;
+```
+
+Then run this before and after `npm run migrate` adds the indexes:
+
+```sql
+EXPLAIN ANALYZE
+SELECT c.profession, SUM(p.payment) AS earned
+FROM payments p
+JOIN profile c ON c.id = p."receiverId"
+WHERE p.status = 'completed'
+  AND p."createdAt" >= '2026-01-01' AND p."createdAt" < '2026-02-01'
+  AND c.type = 'contractor'
+GROUP BY c.profession
+ORDER BY earned DESC, c.profession ASC
+LIMIT 1;
+```
+
+**Before the indexes:**
+
+```text
+TODO: paste EXPLAIN ANALYZE output
+```
+
+**After the indexes:**
+
+```text
+TODO: paste EXPLAIN ANALYZE output
+```
+
 ### Errors
 
 Every error has the same shape:

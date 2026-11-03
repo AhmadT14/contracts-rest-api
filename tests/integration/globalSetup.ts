@@ -1,7 +1,9 @@
 import { Client } from "pg";
 import { DataSource } from "typeorm";
 import type { TestProject } from "vitest/node";
+import { EnableUuidOssp1793281413559 } from "../../src/db/migrations/1793281413559-EnableUuidOssp.js";
 import { CreateInitialSchema1793281413560 } from "../../src/db/migrations/1793281413560-CreateInitialSchema.js";
+import { AddIndexes1793750400000 } from "../../src/db/migrations/1793750400000-AddIndexes.js";
 
 export default async function setup(project: TestProject) {
   const url = project.config.env.DB_URL;
@@ -16,11 +18,14 @@ export default async function setup(project: TestProject) {
   const dataSource = new DataSource({
     type: "postgres",
     url,
-    migrations: [CreateInitialSchema1793281413560],
+    migrations: [
+      EnableUuidOssp1793281413559,
+      CreateInitialSchema1793281413560,
+      AddIndexes1793750400000
+    ],
     dropSchema: true
   });
   await dataSource.initialize();
-  await dataSource.query(`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`);
   await dataSource.runMigrations();
   await dataSource.destroy();
 }

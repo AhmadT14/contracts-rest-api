@@ -5,11 +5,14 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
   CreateDateColumn,
-  UpdateDateColumn
+  UpdateDateColumn,
+  Index
 } from "typeorm";
 import { Profile } from "./Profile.js";
 
 @Entity("contracts")
+@Index("IDX_contracts_clientId", ["clientId"])
+@Index("IDX_contracts_contractorId", ["contractorId"])
 export class Contract {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
