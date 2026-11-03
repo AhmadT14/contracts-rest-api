@@ -250,7 +250,7 @@ async function seed() {
             jobId: jobRow.id,
             payerId: contract.clientId,
             receiverId: contract.contractorId,
-            payment: job.price,
+            amount: job.price,
             status: "completed",
             createdAt: paidAt
           });

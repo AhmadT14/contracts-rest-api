@@ -10,12 +10,6 @@ export class AppError extends Error {
   }
 }
 
-export class BadRequestError extends AppError {
-  constructor(message: string) {
-    super(message, ERROR_CODES.BAD_REQUEST);
-  }
-}
-
 export class UserNotAuthenticatedError extends AppError {
   constructor(message: string) {
     super(message, ERROR_CODES.UNAUTHORIZED);

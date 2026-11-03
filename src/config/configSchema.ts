@@ -3,7 +3,7 @@ import { z } from "zod";
 
 dotenv.config({ quiet: true });
 
-export const envSchema = z.object({
+const envSchema = z.object({
   DATABASE_URL: z
     .string({ error: "is required" })
     .min(1, "is required")

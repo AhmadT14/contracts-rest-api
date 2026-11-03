@@ -60,18 +60,6 @@ export async function findJobs(
   return { jobs: jobs, total: total };
 }
 
-export async function findJobForClient(jobId: string, userId: string) {
-  const job = await getJobRepository().findOne({
-    where: {
-      id: jobId,
-      contract: {
-        clientId: userId
-      }
-    }
-  });
-  return job;
-}
-
 export async function lockJobForClient(
   manager: EntityManager,
   jobId: string,
@@ -137,7 +125,7 @@ export async function insertPayment(
     jobId,
     payerId,
     receiverId,
-    payment: amount,
+    amount,
     status: "completed"
   });
 }

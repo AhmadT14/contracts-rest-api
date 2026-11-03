@@ -96,7 +96,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
   fastify.setErrorHandler(errorHandler);
   fastify.setNotFoundHandler(notFoundHandler);
   await fastify.register(authRoutes);
-  await fastify.register(contractsRoutes, { prefix: "/contracts" });
+  await fastify.register(contractsRoutes);
   await fastify.register(jobsRoutes);
   await fastify.register(balanceRoutes);
   await fastify.register(adminRoutes);

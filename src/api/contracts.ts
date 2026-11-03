@@ -21,7 +21,7 @@ const contractsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
   const typedFastify = fastify.withTypeProvider<ZodTypeProvider>();
 
   typedFastify.post(
-    "/",
+    "/contracts",
     {
       schema: {
         body: contractRequest,
@@ -38,7 +38,7 @@ const contractsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
     }
   );
   typedFastify.get(
-    "/:id",
+    "/contracts/:id",
     {
       schema: {
         params: idParams,
@@ -52,7 +52,7 @@ const contractsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
     }
   );
   typedFastify.get(
-    "/",
+    "/contracts",
     {
       schema: {
         querystring: listContractsQuery,
@@ -66,7 +66,7 @@ const contractsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
     }
   );
   typedFastify.patch(
-    "/:id/status",
+    "/contracts/:id/status",
     {
       schema: {
         params: idParams,

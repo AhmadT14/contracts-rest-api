@@ -184,19 +184,19 @@ The `AddIndexes` migration adds:
 **EXPLAIN ANALYZE.** The admin queries filter completed payments by date, so that's the part to check. The seed's 14 payments are too few: Postgres reads the whole table either way. On a throwaway database, copy them into about 210,000 rows first:
 
 ```sql
-INSERT INTO payments ("payerId", "receiverId", "jobId", payment, status, "createdAt")
-SELECT "payerId", "receiverId", "jobId", payment,
+INSERT INTO payments ("payerId", "receiverId", "jobId", amount, status, "createdAt")
+SELECT "payerId", "receiverId", "jobId", amount,
        CASE WHEN random() < 0.8 THEN 'completed' ELSE 'failed' END::payments_status_enum,
        timestamp '2025-01-01' + random() * interval '730 days'
 FROM payments, generate_series(1, 15000);
 ANALYZE payments;
 ```
 
-Then run this query without the indexes (`npx typeorm migration:revert -d ./dist/db/config.js`) and again with them (`npm run migrate`):
+Then run this query without the index (`DROP INDEX "IDX_payments_completed_createdAt";`) and again with it (`CREATE INDEX "IDX_payments_completed_createdAt" ON payments ("createdAt") WHERE status = 'completed';`):
 
 ```sql
 EXPLAIN ANALYZE
-SELECT SUM(payment) FROM payments
+SELECT SUM(amount) FROM payments
 WHERE status = 'completed'
   AND "createdAt" >= '2026-01-01' AND "createdAt" < '2026-02-01';
 ```

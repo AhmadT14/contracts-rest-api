@@ -81,8 +81,8 @@ An append-only record of money moving between two profiles for a given job.
 | payerId    | UUID                        | NOT NULL, Foreign Key -> PROFILE(id)      |
 | receiverId | UUID                        | NOT NULL, Foreign Key -> PROFILE(id)      |
 | jobId      | UUID                        | NOT NULL, Foreign Key -> JOB(id)          |
-| payment    | NUMERIC(8,2)                | NOT NULL, CHECK (payment > 0)             |
-| status     | ENUM('completed', 'failed') | NOT NULL, DEFAULT 'failed'                |
+| amount     | NUMERIC(8,2)                | NOT NULL, CHECK (amount > 0)              |
+| status     | ENUM('completed', 'failed') | NOT NULL, no default                      |
 | createdAt  | TIMESTAMP                   | NOT NULL, DEFAULT now()                   |
 
 **Keys**
@@ -422,7 +422,7 @@ Contracts_REST_API/
 
 ## 4. How Money Is Stored
 
-Every monetary column (`PROFILE.balance`, `JOB.price`, `PAYMENTS.payment`) is a `NUMERIC(p,s)` fixed-point decimal, not `FLOAT`/`DOUBLE`.
+Every monetary column (`PROFILE.balance`, `JOB.price`, `PAYMENTS.amount`) is a `NUMERIC(p,s)` fixed-point decimal, not `FLOAT`/`DOUBLE`.
 
 **Why**: binary floating point cannot represent most base-10 fractions exactly (`0.1 + 0.2 !== 0.3`), so a `FLOAT` balance will drift after enough additions and subtractions, and a client could be shorted or overpaid by fractions of a cent that compound over time. `NUMERIC` stores the value as an exact base-10 number, so arithmetic on it matches what a person would compute by hand.
 

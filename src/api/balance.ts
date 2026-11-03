@@ -26,12 +26,14 @@ const balanceRoutes: FastifyPluginCallback = (fastify, _options, done) => {
       onRequest: [authenticate]
     },
     async (request, reply) => {
-      const response = await deposit(
+      const newBalance = await deposit(
         request.user,
         request.params.id,
         request.body
       );
-      reply.code(200).send({ userId: request.user.sub, newBalance: response });
+      reply
+        .code(200)
+        .send({ userId: request.user.sub, newBalance: newBalance });
     }
   );
   done();

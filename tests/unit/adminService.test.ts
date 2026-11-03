@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 
 const asAdmin = () =>
-  vi.mocked(repo.isAdmin).mockResolvedValue({ isAdmin: true } as Profile);
+  vi.mocked(repo.findAdmin).mockResolvedValue({ isAdmin: true } as Profile);
 
 describe("adminBestProfession", () => {
   it("returns the repository result for an admin", async () => {
@@ -42,7 +42,7 @@ describe("adminBestProfession", () => {
   });
 
   it("forbids (403) a non-admin", async () => {
-    vi.mocked(repo.isAdmin).mockResolvedValue(null);
+    vi.mocked(repo.findAdmin).mockResolvedValue(null);
 
     await expect(adminBestProfession(user, query)).rejects.toMatchObject({
       code: "FORBIDDEN"
@@ -61,7 +61,7 @@ describe("adminBestClients", () => {
   });
 
   it("forbids (403) a non-admin", async () => {
-    vi.mocked(repo.isAdmin).mockResolvedValue(null);
+    vi.mocked(repo.findAdmin).mockResolvedValue(null);
 
     await expect(adminBestClients(user, query)).rejects.toMatchObject({
       code: "FORBIDDEN"

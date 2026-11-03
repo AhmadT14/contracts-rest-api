@@ -128,7 +128,7 @@ export async function payJob(
     const response: PaymentResponse = {
       paymentId: payment.id,
       jobId: payment.jobId,
-      amountPaid: payment.payment,
+      amountPaid: payment.amount,
       payerBalance: await findProfileBalance(manager, clientId)
     };
     return response;

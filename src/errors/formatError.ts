@@ -20,7 +20,7 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   INTERNAL_ERROR: 500
 };
 
-export type ErrorBody = {
+type ErrorBody = {
   error: {
     code: string;
     message: string;

@@ -77,7 +77,7 @@ describe("POST /jobs/:id/pay", () => {
       receiverId: contractor.id,
       status: "completed"
     });
-    expect(Number(String(payments[0]?.payment))).toBe(75.5);
+    expect(Number(String(payments[0]?.amount))).toBe(75.5);
   });
 
   it("allows a balance exactly equal to the price, leaving 0", async () => {

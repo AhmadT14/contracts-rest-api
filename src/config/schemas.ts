@@ -99,11 +99,6 @@ export const idParams = z.object({
   id: z.uuid()
 });
 
-export const jwtUser = z.object({
-  sub: z.uuid(),
-  type: z.enum(PROFILE_TYPES)
-});
-
 const day = z.iso.date().transform((value) => new Date(value));
 
 export const adminQuery = z
@@ -136,7 +131,7 @@ export const jobResponse = z.object({
   updatedAt: z.coerce.date()
 });
 
-export const pageOf = <T extends z.ZodType>(item: T) =>
+const pageOf = <T extends z.ZodType>(item: T) =>
   z.object({
     items: z.array(item),
     page: z.number().int(),
@@ -188,7 +183,10 @@ export type ContractStatusBody = z.infer<typeof contractStatusBody>;
 export type JobCreationRequest = z.infer<typeof jobCreationRequest>;
 export type PaymentResponse = z.infer<typeof paymentResponse>;
 export type BalanceRequest = z.infer<typeof balanceRequest>;
-export type IdParams = z.infer<typeof idParams>;
-export type JwtUser = z.infer<typeof jwtUser>;
+export type JwtUser = {
+  sub: string;
+  type: (typeof PROFILE_TYPES)[number];
+};
+
 export type AdminQuery = z.infer<typeof adminQuery>;
 export type BestClientsResponse = z.infer<typeof bestClientsResponse>;

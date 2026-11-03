@@ -2,7 +2,6 @@
   "name": "contracts_rest_api",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
   "scripts": {
     "lint": "eslint .",
     "prettier:write": "prettier . --write",
@@ -15,7 +14,8 @@
     "dev": "npm run build && node dist/app.js",
     "migration:generate": "npm run build && typeorm migration:generate ./src/db/migrations/CreateInitialSchema -d ./dist/db/config.js",
     "migrate": "npm run build && typeorm migration:run -d ./dist/db/config.js",
-    "seed": "npm run build && node dist/db/seed.js"
+    "seed": "npm run build && node dist/db/seed.js",
+    "knip": "knip"
   },
   "keywords": [],
   "author": "",
@@ -25,11 +25,12 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@swc/core": "^1.16.20",
-    "@types/node": "^26.6.5",
+    "@types/node": "^26.6.6",
     "@types/pg": "^8.23.1",
     "@vitest/coverage-v8": "^5.0.5",
     "eslint": "^10.13.0",
     "eslint-config-prettier": "^10.1.8",
+    "knip": "^6.44.1",
     "prettier": "^3.9.10",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.72.0",

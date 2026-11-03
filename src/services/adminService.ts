@@ -1,7 +1,7 @@
 import {
   findBestClients,
   findBestProfession,
-  isAdmin
+  findAdmin
 } from "../db/repositories/adminRepository.js";
 import { AdminQuery, BestClientsResponse, JwtUser } from "../config/schemas.js";
 import { UserForbiddenError } from "../errors/appErrors.js";
@@ -25,7 +25,7 @@ export async function adminBestClients(user: JwtUser, query: AdminQuery) {
 }
 
 async function assertAdmin(user: JwtUser) {
-  if (!(await isAdmin(user.sub))) {
+  if (!(await findAdmin(user.sub))) {
     throw new UserForbiddenError("Not Allowed");
   }
 }

@@ -15,7 +15,7 @@ type BestClientRow = {
 
 const getProfileRepository = () => AppDataSource.getRepository(Profile);
 
-export async function isAdmin(profileId: string) {
+export async function findAdmin(profileId: string) {
   const profile = await getProfileRepository().findOne({
     where: { id: profileId, isAdmin: true }
   });
@@ -27,7 +27,7 @@ export async function findBestProfession(start: Date, endExclusive: Date) {
     .createQueryBuilder("payment")
     .innerJoin("payment.receiver", "contractor")
     .select("contractor.profession", "profession")
-    .addSelect("SUM(payment.payment)", "earned")
+    .addSelect("SUM(payment.amount)", "earned")
     .where("payment.status = :status", {
       status: "completed"
     })
@@ -37,7 +37,7 @@ export async function findBestProfession(start: Date, endExclusive: Date) {
       type: "contractor"
     })
     .groupBy("contractor.profession")
-    .orderBy("SUM(payment.payment)", "DESC")
+    .orderBy("SUM(payment.amount)", "DESC")
     .addOrderBy("contractor.profession", "ASC")
     .limit(1)
     .getRawOne<BestProfessionRow>();
@@ -65,15 +65,14 @@ export async function findBestClients(
     .innerJoin("payment.payer", "client")
     .select("client.id", "id")
     .addSelect(`CONCAT(client.firstName, ' ', client.lastName)`, "fullName")
-    .addSelect("SUM(payment.payment)", "totalPaid")
+    .addSelect("SUM(payment.amount)", "totalPaid")
     .where("payment.status = :status", {
       status: "completed"
     })
     .andWhere("payment.createdAt >= :start", { start })
     .andWhere("payment.createdAt < :endExclusive", { endExclusive })
     .groupBy("client.id")
-    .addGroupBy("client.id")
-    .orderBy("SUM(payment.payment)", "DESC")
+    .orderBy("SUM(payment.amount)", "DESC")
     .addOrderBy("client.id", "ASC")
     .limit(limit)
     .getRawMany<BestClientRow>();

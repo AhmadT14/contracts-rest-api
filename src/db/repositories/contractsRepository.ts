@@ -30,17 +30,15 @@ export async function findContractById(id: string, userId: string) {
 }
 
 export async function findContractsByStatus(
-  status: Contract["status"] | undefined,
+  status: ContractStatus,
   userId: string,
   page: number,
   pageSize: number
 ) {
-  const statusFilter = status ? { status } : {};
-
   const [contracts, total] = await getContractRepository().findAndCount({
     where: [
-      { ...statusFilter, clientId: userId },
-      { ...statusFilter, contractorId: userId }
+      { status, clientId: userId },
+      { status, contractorId: userId }
     ],
     order: { createdAt: "DESC", id: "ASC" },
     take: pageSize,

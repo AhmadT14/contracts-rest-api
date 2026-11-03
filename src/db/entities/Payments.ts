@@ -12,7 +12,7 @@ import { Profile } from "./Profile.js";
 import { Job } from "./Job.js";
 
 @Entity("payments")
-@Check(`"payment" > 0`)
+@Check(`"amount" > 0`)
 @Check(`"payerId" <> "receiverId"`)
 @Index("IDX_payments_completed_createdAt", ["createdAt"], {
   where: `"status" = 'completed'`
@@ -45,12 +45,11 @@ export class Payments {
   job!: Job;
 
   @Column({ type: "decimal", precision: 8, scale: 2 })
-  payment!: number;
+  amount!: number;
 
   @Column({
     type: "enum",
-    enum: ["completed", "failed"],
-    default: "failed"
+    enum: ["completed", "failed"]
   })
   status!: "completed" | "failed";
 

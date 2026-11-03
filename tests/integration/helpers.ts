@@ -23,7 +23,7 @@ type ProfileOverrides = Partial<
   >
 >;
 
-export async function createProfile(
+async function createProfile(
   type: Profile["type"],
   overrides: ProfileOverrides = {}
 ): Promise<Profile> {
@@ -86,7 +86,7 @@ export async function createPaidJob(
       jobId: job.id,
       payerId: contract.clientId,
       receiverId: contract.contractorId,
-      payment: price,
+      amount: price,
       status: "completed",
       createdAt: paidAt
     })
@@ -126,7 +126,7 @@ export function authHeader(app: App, profile: Profile) {
   return { authorization: `Bearer ${tokenFor(app, profile)}` };
 }
 
-export const errorResponse = z.object({
+const errorResponse = z.object({
   error: z.object({
     code: z.string(),
     message: z.string(),

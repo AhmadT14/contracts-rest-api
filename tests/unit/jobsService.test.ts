@@ -162,7 +162,7 @@ describe("payJob", () => {
     vi.mocked(jobsRepo.insertPayment).mockResolvedValue({
       id: PAYMENT_ID,
       jobId: JOB_ID,
-      payment: 10
+      amount: 10
     } as Payments);
     vi.mocked(jobsRepo.findProfileBalance).mockResolvedValue(0);
   });
