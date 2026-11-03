@@ -27,9 +27,13 @@ type BuildAppOptions = {
   databaseUrl?: string;
 };
 
+export const loggerOptions = {
+  redact: { paths: ["err.parameters"], censor: "[Redacted]" }
+};
+
 export async function buildApp(options: BuildAppOptions = {}) {
   const fastify = Fastify({
-    logger: options.logger ?? true
+    logger: (options.logger ?? true) ? loggerOptions : false
   }).withTypeProvider<ZodTypeProvider>();
 
   fastify.setValidatorCompiler(

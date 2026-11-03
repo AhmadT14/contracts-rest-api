@@ -7,9 +7,10 @@ import type {
   jobsCreationRequestSchema,
   userSchema
 } from "../../config/schemas.js";
-import { EntityManager, In } from "typeorm";
+import { EntityManager, In, type FindOptionsWhere } from "typeorm";
 import { ConflictError } from "../../errors/appErrors.js";
 import { ERROR_CODES } from "../../config/domain/constants.js";
+
 const getJobRepository = () => AppDataSource.getRepository(Job);
 
 export async function createJob(
@@ -43,24 +44,22 @@ export async function createJob(
   });
 }
 
-export async function findJobs(ids: string[], page: number, pageSize: number) {
-  const [jobs, total] = await getJobRepository().findAndCount({
-    where: { contractId: In(ids) },
-    take: pageSize,
-    skip: (page - 1) * pageSize
-  });
-  return { jobs: jobs, total: total };
-}
-
-export async function findUnpaidJobs(
+export async function findJobs(
   ids: string[],
   page: number,
-  pageSize: number
+  pageSize: number,
+  unpaidOnly = false
 ) {
+  const where: FindOptionsWhere<Job> = { contractId: In(ids) };
+  if (unpaidOnly) {
+    where.paid = false;
+  }
+
   const [jobs, total] = await getJobRepository().findAndCount({
-    where: { contractId: In(ids), paid: false },
+    where,
     take: pageSize,
-    skip: (page - 1) * pageSize
+    skip: (page - 1) * pageSize,
+    order: { createdAt: "DESC", id: "ASC" }
   });
   return { jobs: jobs, total: total };
 }

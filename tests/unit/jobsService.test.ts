@@ -88,7 +88,7 @@ describe("getJobs", () => {
 
     await getJobs(client, paging);
 
-    expect(jobsRepo.findJobs).toHaveBeenCalledWith(["a", "b"], 1, 20);
+    expect(jobsRepo.findJobs).toHaveBeenCalledWith(["a", "b"], 1, 20, false);
   });
 
   it("returns an empty page when the user has no contracts", async () => {
@@ -108,14 +108,11 @@ describe("getUnpaidJobs", () => {
       contract("active", "in_progress"),
       contract("ended", "terminated")
     ]);
-    vi.mocked(jobsRepo.findUnpaidJobs).mockResolvedValue({
-      jobs: [],
-      total: 0
-    });
+    vi.mocked(jobsRepo.findJobs).mockResolvedValue({ jobs: [], total: 0 });
 
     await getUnpaidJobs(contractor, paging);
 
-    expect(jobsRepo.findUnpaidJobs).toHaveBeenCalledWith(["active"], 1, 20);
+    expect(jobsRepo.findJobs).toHaveBeenCalledWith(["active"], 1, 20, true);
   });
 
   it("returns an empty page when no contract is active", async () => {
@@ -126,7 +123,7 @@ describe("getUnpaidJobs", () => {
     const result = await getUnpaidJobs(client, paging);
 
     expect(result).toEqual({ items: [], page: 1, pageSize: 20, total: 0 });
-    expect(jobsRepo.findUnpaidJobs).not.toHaveBeenCalled();
+    expect(jobsRepo.findJobs).not.toHaveBeenCalled();
   });
 });
 

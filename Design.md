@@ -122,7 +122,7 @@ An append-only record of money moving between two profiles for a given job.
 }
 ```
 
-For validation errors (`400`), `code` is `INVALID_REQUEST` and `details` is a list of `{ "path": "string", "message": "string" }`. Unexpected errors return `500` with code `INTERNAL_SERVER_ERROR`.
+For validation errors (`400`), `code` is `INVALID_REQUEST` and `details` is a list of `{ "path": "string", "message": "string" }`. Unexpected errors return `500` with code `INTERNAL_ERROR`.
 
 **Pagination**: list endpoints accept `page` (integer, min 1, default 1) and `pageSize` (integer, 1–100, default 20) and respond with:
 

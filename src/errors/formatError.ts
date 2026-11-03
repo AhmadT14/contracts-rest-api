@@ -17,7 +17,7 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   CONTRACT_NOT_ACTIVE: 409,
   INSUFFICIENT_FUNDS: 409,
   DEPOSIT_LIMIT_EXCEEDED: 409,
-  INTERNAL_SERVER_ERROR: 500
+  INTERNAL_ERROR: 500
 };
 
 export type ErrorBody = {
@@ -69,13 +69,16 @@ export function formatError(error: unknown): FormattedError {
 
   if (isErrorLike(error)) {
     const statusCode = normaliseStatus(error.statusCode);
+    if (statusCode >= 500) {
+      return internalError();
+    }
 
     return {
       statusCode,
       body: {
         error: {
           code: error.code ?? "ERROR",
-          message: statusCode >= 500 ? "Internal Server Error" : error.message,
+          message: error.message,
           details: {}
         }
       }
@@ -87,10 +90,10 @@ export function formatError(error: unknown): FormattedError {
 
 function internalError(): FormattedError {
   return {
-    statusCode: STATUS_BY_CODE.INTERNAL_SERVER_ERROR,
+    statusCode: STATUS_BY_CODE.INTERNAL_ERROR,
     body: {
       error: {
-        code: ERROR_CODES.INTERNAL_SERVER_ERROR,
+        code: ERROR_CODES.INTERNAL_ERROR,
         message: "Internal Server Error",
         details: {}
       }

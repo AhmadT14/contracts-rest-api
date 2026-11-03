@@ -13,7 +13,6 @@ import {
   debitIfSufficient,
   findJobs,
   findProfileBalance,
-  findUnpaidJobs,
   insertPayment,
   lockJobForClient,
   lockProfiles,
@@ -59,7 +58,7 @@ export async function createJob(
 export async function getJobs(user: userSchema, query: pageQuerySchema) {
   const contracts = await findUserContracts(user.sub);
   const ids = contracts.map((contract) => contract.id);
-  return jobsPage(ids, query, findJobs);
+  return jobsPage(ids, query);
 }
 
 export async function getUnpaidJobs(user: userSchema, query: pageQuerySchema) {
@@ -67,18 +66,23 @@ export async function getUnpaidJobs(user: userSchema, query: pageQuerySchema) {
   const ids = contracts
     .filter((contract) => contract.status === activeStatus)
     .map((contract) => contract.id);
-  return jobsPage(ids, query, findUnpaidJobs);
+  return jobsPage(ids, query, true);
 }
 
 async function jobsPage(
   contractIds: string[],
   { page, pageSize }: pageQuerySchema,
-  find: typeof findJobs
+  unpaidOnly = false
 ) {
   if (contractIds.length === 0) {
     return { items: [], page, pageSize, total: 0 };
   }
-  const { jobs, total } = await find(contractIds, page, pageSize);
+  const { jobs, total } = await findJobs(
+    contractIds,
+    page,
+    pageSize,
+    unpaidOnly
+  );
   return { items: jobs, page, pageSize, total };
 }
 
