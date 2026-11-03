@@ -1,12 +1,13 @@
 import { z } from "zod";
 import type { infer as ZodInfer } from "zod";
+import { CONTRACT_STATUSES, PROFILE_TYPES } from "./domain/constants.js";
 
 export const signUpRequest = z.object({
   userName: z.string().min(3).max(30),
   password: z.string().min(8),
   firstName: z.string(),
   lastName: z.string(),
-  type: z.enum(["client", "contractor"]),
+  type: z.enum(PROFILE_TYPES),
   profession: z.string().nullable().optional()
 });
 export const signUpResponse = z.object({
@@ -15,7 +16,7 @@ export const signUpResponse = z.object({
   firstName: z.string(),
   lastName: z.string(),
   profession: z.string().nullable(),
-  type: z.enum(["client", "contractor"]),
+  type: z.enum(PROFILE_TYPES),
   balance: z.coerce.number(),
   createdAt: z.coerce.date()
 });
@@ -42,7 +43,7 @@ export const contractsRequest = z.object({
 export const contractsResponse = z.object({
   id: z.uuid(),
   terms: z.string(),
-  status: z.enum(["new", "inProgress", "terminated"]),
+  status: z.enum(CONTRACT_STATUSES),
   clientId: z.uuid(),
   contractorId: z.uuid(),
   createdAt: z.coerce.date(),
@@ -50,7 +51,7 @@ export const contractsResponse = z.object({
 });
 
 export const statusQuery = z.object({
-  status: z.enum(["new", "inProgress", "terminated"]).optional(),
+  status: z.enum(CONTRACT_STATUSES).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20)
 });
@@ -61,11 +62,9 @@ export const pageQuery = z.object({
 });
 
 export const status = z.object({
-  status: z.enum(["new", "inProgress", "terminated"])
+  status: z.enum(CONTRACT_STATUSES)
 });
 
-// A positive amount with at most 2 decimals. Checked on the cent value because
-// floats can't hold most decimals exactly (10.01 * 100 = 1000.9999999999999).
 const money = z.coerce
   .number()
   .positive()
@@ -76,7 +75,6 @@ const money = z.coerce
 
 export const jobsCreationRequest = z.object({
   description: z.string(),
-  // job.price is NUMERIC(8,2)
   price: money.refine((price) => price <= 999_999.99, "Price is too large")
 });
 

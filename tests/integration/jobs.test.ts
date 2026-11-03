@@ -144,12 +144,15 @@ describe("jobs", () => {
     });
 
     it("never returns another user's jobs", async () => {
-      const contract = await createContract(
+      const others = await createContract(
         await createClient(),
         await createContractor()
       );
-      await createJob(contract, 10);
+      await createJob(others, 10);
+      await createJob(others, 20);
       const stranger = await createClient();
+      const own = await createContract(stranger, await createContractor());
+      const ownJob = await createJob(own, 30);
 
       const res = await app.inject({
         method: "GET",
@@ -158,7 +161,9 @@ describe("jobs", () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(parseBody(res, jobsPage)).toMatchObject({ items: [], total: 0 });
+      const body = parseBody(res, jobsPage);
+      expect(body.items.map((j) => j.id)).toEqual([ownJob.id]);
+      expect(body.total).toBe(1);
     });
 
     it("returns 400 for pageSize over 100", async () => {
@@ -201,12 +206,15 @@ describe("jobs", () => {
     });
 
     it("never returns another user's unpaid jobs", async () => {
-      const contract = await createContract(
+      const others = await createContract(
         await createClient(),
         await createContractor()
       );
-      await createJob(contract, 10);
+      await createJob(others, 10);
+      await createJob(others, 20);
       const stranger = await createContractor();
+      const own = await createContract(await createClient(), stranger);
+      const ownJob = await createJob(own, 30);
 
       const res = await app.inject({
         method: "GET",
@@ -215,7 +223,9 @@ describe("jobs", () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(parseBody(res, jobsPage)).toMatchObject({ items: [], total: 0 });
+      const body = parseBody(res, jobsPage);
+      expect(body.items.map((j) => j.id)).toEqual([ownJob.id]);
+      expect(body.total).toBe(1);
     });
   });
 });

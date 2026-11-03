@@ -5,16 +5,10 @@ import { Profile } from "../entities/Profile.js";
 import { Payments } from "../entities/Payments.js";
 import type {
   jobsCreationRequestSchema,
-  paymentResponseSchema,
   userSchema
 } from "../../config/schemas.js";
-import { In } from "typeorm";
-import { activeStatus } from "../../config/schemas.js";
-import {
-  ConflictError,
-  NotFoundError,
-  UnprocessableEntityError
-} from "../../errors/appErrors.js";
+import { EntityManager, In } from "typeorm";
+import { UnprocessableEntityError } from "../../errors/appErrors.js";
 const getJobRepository = () => AppDataSource.getRepository(Job);
 
 export async function createJob(
@@ -75,75 +69,77 @@ export async function findJobForClient(jobId: string, userId: string) {
   return job;
 }
 
-export async function payJob(
+export async function lockJobForClient(
+  manager: EntityManager,
   jobId: string,
-  userId: string
-): Promise<paymentResponseSchema> {
-  return await AppDataSource.transaction(async (manager) => {
-    const job = await manager.findOne(Job, {
-      where: { id: jobId, contract: { clientId: userId } },
-      relations: { contract: true },
-      lock: { mode: "pessimistic_write", tables: ["job"] }
-    });
-
-    if (!job) throw new NotFoundError("Job not found");
-    if (job.paid)
-      throw new ConflictError("Job already paid", "JOB_ALREADY_PAID");
-    if (job.contract.status !== activeStatus)
-      throw new ConflictError(
-        `Contract is ${job.contract.status}, not ${activeStatus}`,
-        "CONTRACT_NOT_ACTIVE"
-      );
-
-    const { clientId, contractorId } = job.contract;
-
-    const profiles = await manager.find(Profile, {
-      where: { id: In([clientId, contractorId]) },
-      order: { id: "ASC" },
-      lock: { mode: "pessimistic_write" }
-    });
-    const payer = profiles.find((p) => p.id === clientId);
-    const receiver = profiles.find((p) => p.id === contractorId);
-    if (!payer || !receiver)
-      throw new NotFoundError("Payment profile not found");
-
-    const debit = await manager
-      .createQueryBuilder()
-      .update(Profile)
-      .set({ balance: () => `"balance" - :price` })
-      .where(`id = :id AND "balance" >= :price`, {
-        id: payer.id,
-        price: job.price
-      })
-      .execute();
-    if (!debit.affected)
-      throw new ConflictError("Insufficient funds", "INSUFFICIENT_FUNDS");
-
-    await manager.increment(Profile, { id: receiver.id }, "balance", job.price);
-
-    await manager.update(
-      Job,
-      { id: job.id },
-      { paid: true, paymentDate: new Date() }
-    );
-
-    const payment = await manager.save(Payments, {
-      jobId: job.id,
-      payerId: payer.id,
-      receiverId: receiver.id,
-      payment: job.price,
-      status: "completed"
-    });
-
-    const updatedPayer = await manager.findOneByOrFail(Profile, {
-      id: payer.id
-    });
-    const response = {
-      paymentId: payment.id,
-      jobId: payment.jobId,
-      amountPaid: payment.payment,
-      payerBalance: updatedPayer.balance
-    };
-    return response;
+  clientId: string
+) {
+  return await manager.findOne(Job, {
+    where: { id: jobId, contract: { clientId: clientId } },
+    relations: { contract: true },
+    lock: { mode: "pessimistic_write", tables: ["job"] }
   });
+}
+
+export async function lockProfiles(
+  manager: EntityManager,
+  contractorId: string,
+  clientId: string
+) {
+  return await manager.find(Profile, {
+    where: { id: In([clientId, contractorId]) },
+    order: { id: "ASC" },
+    lock: { mode: "pessimistic_write" }
+  });
+}
+
+export async function debitIfSufficient(
+  manager: EntityManager,
+  id: string,
+  amount: number
+) {
+  const result = await manager
+    .createQueryBuilder()
+    .update(Profile)
+    .set({ balance: () => `"balance" - :amount` })
+    .where(`id = :id AND "balance" >= :amount`, { id, amount })
+    .execute();
+  return result.affected === 1;
+}
+
+export async function credit(
+  manager: EntityManager,
+  id: string,
+  amount: number
+) {
+  await manager.increment(Profile, { id }, "balance", amount);
+}
+
+export async function markPaid(manager: EntityManager, jobId: string) {
+  await manager.update(
+    Job,
+    { id: jobId },
+    { paid: true, paymentDate: new Date() }
+  );
+}
+
+export async function insertPayment(
+  manager: EntityManager,
+  jobId: string,
+  payerId: string,
+  receiverId: string,
+  amount: number
+) {
+  return await manager.save(Payments, {
+    jobId,
+    payerId,
+    receiverId,
+    payment: amount,
+    status: "completed"
+  });
+}
+
+export async function findProfileBalance(manager: EntityManager, id: string) {
+  const profile = await manager.findOneByOrFail(Profile, { id });
+  return profile.balance;
 }

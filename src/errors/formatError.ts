@@ -1,6 +1,7 @@
 import { hasZodFastifySchemaValidationErrors } from "fastify-type-provider-zod";
 import { ZodError } from "zod";
 import { AppError } from "./appErrors.js";
+import { ERROR_CODES } from "../config/domain/constants.js";
 
 export type ErrorBody = {
   error: {
@@ -34,7 +35,7 @@ export function formatError(error: unknown): FormattedError {
       statusCode: 400,
       body: {
         error: {
-          code: "INVALID_REQUEST",
+          code: ERROR_CODES.INVALID_REQUEST,
           message: "Request validation failed",
           details: error.validation.map((issue) => ({
             path: issue.instancePath,
@@ -72,7 +73,7 @@ function internalError(): FormattedError {
     statusCode: 500,
     body: {
       error: {
-        code: "INTERNAL_SERVER_ERROR",
+        code: ERROR_CODES.INTERNAL_SERVER_ERROR,
         message: "Internal Server Error",
         details: {}
       }

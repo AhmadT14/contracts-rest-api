@@ -1,3 +1,4 @@
+import { ERROR_CODES } from "../config/domain/constants.js";
 import { balanceRequestSchema, userSchema } from "../config/schemas.js";
 import {
   ConflictError,
@@ -34,7 +35,7 @@ export async function deposit(
   ) {
     throw new ConflictError(
       `Deposit ${String(body.amount)} is more than ${String(DEPOSIT_LIMIT_PERCENT)}% of unpaid jobs (${String(unpaidTotal)})`,
-      "DEPOSIT_LIMIT_EXCEEDED"
+      ERROR_CODES.DEPOSIT_LIMIT_EXCEEDED
     );
   }
   const balance = await depositMoney(user.sub, body.amount);

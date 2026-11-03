@@ -1,3 +1,4 @@
+import { ERROR_CODES } from "../config/domain/constants.js";
 import type {
   signUpRequestSchema,
   signUpResponseSchema,
@@ -32,7 +33,10 @@ export const signUp = async (
     });
   } catch (error) {
     if (isUniqueViolation(error)) {
-      throw new ConflictError("Username already exists", "USERNAME_EXISTS");
+      throw new ConflictError(
+        "Username already exists",
+        ERROR_CODES.USERNAME_EXISTS
+      );
     }
     throw error;
   }

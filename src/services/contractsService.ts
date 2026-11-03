@@ -1,3 +1,4 @@
+import { ERROR_CODES } from "../config/domain/constants.js";
 import {
   activeStatus,
   allowedTransitions,
@@ -112,5 +113,5 @@ export async function updateContractStatus(
 }
 
 function invalidStatusChange(message: string) {
-  return new ConflictError(message, "INVALID_STATUS_CHANGE");
+  return new ConflictError(message, ERROR_CODES.INVALID_STATUS_CHANGE);
 }
