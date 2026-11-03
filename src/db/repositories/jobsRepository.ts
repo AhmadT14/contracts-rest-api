@@ -3,10 +3,7 @@ import { Job } from "../entities/Job.js";
 import { Contract } from "../entities/Contract.js";
 import { Profile } from "../entities/Profile.js";
 import { Payments } from "../entities/Payments.js";
-import type {
-  jobsCreationRequestSchema,
-  userSchema
-} from "../../config/schemas.js";
+import type { JobCreationRequest, JwtUser } from "../../config/schemas.js";
 import { EntityManager, In, type FindOptionsWhere } from "typeorm";
 import { ConflictError } from "../../errors/appErrors.js";
 import { ERROR_CODES } from "../../config/domain/constants.js";
@@ -14,9 +11,9 @@ import { ERROR_CODES } from "../../config/domain/constants.js";
 const getJobRepository = () => AppDataSource.getRepository(Job);
 
 export async function createJob(
-  body: jobsCreationRequestSchema,
+  body: JobCreationRequest,
   contractId: string,
-  user: userSchema
+  user: JwtUser
 ) {
   const newJob = new Job();
   newJob.description = body.description;

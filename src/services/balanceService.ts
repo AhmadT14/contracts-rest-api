@@ -1,5 +1,5 @@
 import { ERROR_CODES } from "../config/domain/constants.js";
-import { balanceRequestSchema, userSchema } from "../config/schemas.js";
+import { BalanceRequest, JwtUser } from "../config/schemas.js";
 import {
   ConflictError,
   NotFoundError,
@@ -17,9 +17,9 @@ const DEPOSIT_LIMIT_PERCENT = 25;
 const toCents = (amount: number) => Math.round(amount * 100);
 
 export async function deposit(
-  body: balanceRequestSchema,
-  user: userSchema,
-  targetUserId: string
+  user: JwtUser,
+  targetUserId: string,
+  body: BalanceRequest
 ) {
   if (targetUserId !== user.sub) {
     throw new NotFoundError("User not found");

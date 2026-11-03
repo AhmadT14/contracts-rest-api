@@ -1,14 +1,11 @@
 import { AppDataSource } from "../config.js";
 import { Contract } from "../entities/Contract.js";
-import {
-  contractsRequest,
-  contractsResponseSchema
-} from "../../config/schemas.js";
-import { z } from "zod";
+import type { ContractStatus } from "../../config/domain/constants.js";
+import type { ContractRequest } from "../../config/schemas.js";
 
 const getContractRepository = () => AppDataSource.getRepository(Contract);
 
-type CreateContractData = z.infer<typeof contractsRequest> & {
+type CreateContractData = ContractRequest & {
   clientId: string;
 };
 
@@ -56,8 +53,8 @@ export async function findContractsByStatus(
 export async function updateStatus(
   userId: string,
   contractId: string,
-  currentStatus: contractsResponseSchema["status"],
-  status: contractsResponseSchema["status"]
+  currentStatus: ContractStatus,
+  status: ContractStatus
 ) {
   return await getContractRepository().update(
     [

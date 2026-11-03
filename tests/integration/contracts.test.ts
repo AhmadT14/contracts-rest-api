@@ -1,5 +1,5 @@
 import type { Contract } from "../../src/db/entities/Contract.js";
-import { contractsPage, contractsResponse } from "../../src/config/schemas.js";
+import { contractsPage, contractResponse } from "../../src/config/schemas.js";
 import {
   authHeader,
   createClient,
@@ -36,7 +36,7 @@ describe("contracts", () => {
       });
 
       expect(res.statusCode).toBe(201);
-      expect(parseBody(res, contractsResponse)).toMatchObject({
+      expect(parseBody(res, contractResponse)).toMatchObject({
         status: "new",
         clientId: client.id,
         contractorId: contractor.id,
@@ -113,7 +113,7 @@ describe("contracts", () => {
           headers: authHeader(app, user)
         });
         expect(res.statusCode).toBe(200);
-        expect(parseBody(res, contractsResponse)).toMatchObject({
+        expect(parseBody(res, contractResponse)).toMatchObject({
           id: contract.id
         });
       }

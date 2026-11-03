@@ -45,7 +45,6 @@ beforeEach(() => {
 
 describe("createJob", () => {
   const body = { description: "Logo", price: 10 };
-  const params = { id: CONTRACT_ID };
 
   it.each(["new", "in_progress"] as const)(
     "creates a job on a %s contract",
@@ -55,14 +54,18 @@ describe("createJob", () => {
       );
       vi.mocked(jobsRepo.createJob).mockResolvedValue({ id: JOB_ID } as Job);
 
-      await expect(createJob(body, params, client)).resolves.toMatchObject({
-        id: JOB_ID
-      });
+      await expect(createJob(client, CONTRACT_ID, body)).resolves.toMatchObject(
+        {
+          id: JOB_ID
+        }
+      );
     }
   );
 
   it("forbids a contractor", async () => {
-    await expect(createJob(body, params, contractor)).rejects.toMatchObject({
+    await expect(
+      createJob(contractor, CONTRACT_ID, body)
+    ).rejects.toMatchObject({
       code: "FORBIDDEN"
     });
     expect(jobsRepo.createJob).not.toHaveBeenCalled();
@@ -71,7 +74,7 @@ describe("createJob", () => {
   it("throws 404 when the contract is not the client's", async () => {
     vi.mocked(contractsRepo.findContractById).mockResolvedValue(null);
 
-    await expect(createJob(body, params, client)).rejects.toMatchObject({
+    await expect(createJob(client, CONTRACT_ID, body)).rejects.toMatchObject({
       code: "NOT_FOUND"
     });
   });
@@ -81,7 +84,7 @@ describe("createJob", () => {
       contract(CONTRACT_ID, "terminated")
     );
 
-    await expect(createJob(body, params, client)).rejects.toMatchObject({
+    await expect(createJob(client, CONTRACT_ID, body)).rejects.toMatchObject({
       code: "CONTRACT_TERMINATED"
     });
     expect(jobsRepo.createJob).not.toHaveBeenCalled();
@@ -171,7 +174,7 @@ describe("payJob", () => {
   };
 
   it("moves the money, marks the job paid and records the payment", async () => {
-    await expect(payJob(client, { id: JOB_ID })).resolves.toEqual({
+    await expect(payJob(client, JOB_ID)).resolves.toEqual({
       paymentId: PAYMENT_ID,
       jobId: JOB_ID,
       amountPaid: 10,
@@ -200,7 +203,7 @@ describe("payJob", () => {
   });
 
   it("locks the job before the profiles, and debits only after both", async () => {
-    await payJob(client, { id: JOB_ID });
+    await payJob(client, JOB_ID);
 
     const [lockJob] = vi.mocked(jobsRepo.lockJobForClient).mock
       .invocationCallOrder;
@@ -213,7 +216,7 @@ describe("payJob", () => {
   });
 
   it("answers a contractor with 404, like any job that isn't theirs to pay", async () => {
-    await expect(payJob(contractor, { id: JOB_ID })).rejects.toMatchObject({
+    await expect(payJob(contractor, JOB_ID)).rejects.toMatchObject({
       code: "NOT_FOUND"
     });
     expect(jobsRepo.lockJobForClient).not.toHaveBeenCalled();
@@ -222,7 +225,7 @@ describe("payJob", () => {
   it("answers 404 when the job isn't the client's", async () => {
     vi.mocked(jobsRepo.lockJobForClient).mockResolvedValue(null);
 
-    await expect(payJob(client, { id: JOB_ID })).rejects.toMatchObject({
+    await expect(payJob(client, JOB_ID)).rejects.toMatchObject({
       code: "NOT_FOUND"
     });
     expect(jobsRepo.debitIfSufficient).not.toHaveBeenCalled();
@@ -234,7 +237,7 @@ describe("payJob", () => {
       unpaidJob({ paid: true })
     );
 
-    await expect(payJob(client, { id: JOB_ID })).rejects.toMatchObject({
+    await expect(payJob(client, JOB_ID)).rejects.toMatchObject({
       code: "JOB_ALREADY_PAID"
     });
     expect(jobsRepo.debitIfSufficient).not.toHaveBeenCalled();
@@ -248,7 +251,7 @@ describe("payJob", () => {
         unpaidJob({ contract: contract(CONTRACT_ID, status) })
       );
 
-      await expect(payJob(client, { id: JOB_ID })).rejects.toMatchObject({
+      await expect(payJob(client, JOB_ID)).rejects.toMatchObject({
         code: "CONTRACT_NOT_ACTIVE"
       });
       expect(jobsRepo.debitIfSufficient).not.toHaveBeenCalled();
@@ -259,7 +262,7 @@ describe("payJob", () => {
   it("rejects the payment when the debit finds too little money", async () => {
     vi.mocked(jobsRepo.debitIfSufficient).mockResolvedValue(false);
 
-    await expect(payJob(client, { id: JOB_ID })).rejects.toMatchObject({
+    await expect(payJob(client, JOB_ID)).rejects.toMatchObject({
       code: "INSUFFICIENT_FUNDS"
     });
     expectNothingWritten();

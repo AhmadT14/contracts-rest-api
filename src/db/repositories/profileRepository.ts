@@ -1,10 +1,10 @@
 import { AppDataSource } from "../config.js";
 import { Profile } from "../entities/Profile.js";
-import type { signUpRequestSchema } from "../../config/schemas.js";
+import type { SignUpRequest } from "../../config/schemas.js";
 
 const getProfileRepository = () => AppDataSource.getRepository(Profile);
 
-type CreateProfileData = Omit<signUpRequestSchema, "password"> & {
+type CreateProfileData = Omit<SignUpRequest, "password"> & {
   passwordHash: string;
 };
 

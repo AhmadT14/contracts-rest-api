@@ -3,7 +3,7 @@ import fastifyJwt from "@fastify/jwt";
 import { AppDataSource } from "../../src/db/config.js";
 import { Profile } from "../../src/db/entities/Profile.js";
 import {
-  logInReply,
+  logInResponse,
   profileResponse,
   signUpResponse
 } from "../../src/config/schemas.js";
@@ -141,7 +141,7 @@ describe("auth & profiles", () => {
       });
 
       expect(res.statusCode).toBe(200);
-      const body = parseBody(res, logInReply);
+      const body = parseBody(res, logInResponse);
       expect(body.expiresIn).toBe(3600);
       expect(app.jwt.verify(body.token)).toMatchObject({ type: "client" });
     });
@@ -171,7 +171,7 @@ describe("auth & profiles", () => {
         userName: validSignup.userName,
         password: validSignup.password
       });
-      const { token } = parseBody(loginRes, logInReply);
+      const { token } = parseBody(loginRes, logInResponse);
 
       const res = await app.inject({
         method: "GET",

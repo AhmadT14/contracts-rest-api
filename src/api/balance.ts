@@ -6,7 +6,7 @@ import {
   balanceRequest,
   depositResponse,
   errorResponses,
-  params
+  idParams
 } from "../config/schemas.js";
 
 const balanceRoutes: FastifyPluginCallback = (fastify, _options, done) => {
@@ -17,7 +17,7 @@ const balanceRoutes: FastifyPluginCallback = (fastify, _options, done) => {
     {
       schema: {
         body: balanceRequest,
-        params: params,
+        params: idParams,
         response: {
           200: depositResponse,
           ...errorResponses(400, 401, 403, 404, 409)
@@ -27,9 +27,9 @@ const balanceRoutes: FastifyPluginCallback = (fastify, _options, done) => {
     },
     async (request, reply) => {
       const response = await deposit(
-        request.body,
         request.user,
-        request.params.id
+        request.params.id,
+        request.body
       );
       reply.code(200).send({ userId: request.user.sub, newBalance: response });
     }

@@ -1,36 +1,35 @@
 import { ERROR_CODES } from "../config/domain/constants.js";
 import {
   activeStatus,
-  allowedTransitions,
-  contractsResponse
-} from "../config/schemas.js";
+  allowedTransitions
+} from "../config/domain/contractStatus.js";
+import { contractResponse } from "../config/schemas.js";
 import type {
-  contractsRequestSchema,
-  contractsResponseSchema,
-  paramsSchema,
-  statusQuerySchema,
-  statusSchema,
-  userSchema
+  ContractRequest,
+  ContractResponse,
+  ListContractsQuery,
+  ContractStatusBody,
+  JwtUser
 } from "../config/schemas.js";
 
 import {
-  createContract,
+  createContract as createContractRepository,
   findContractById,
   findContractsByStatus,
   updateStatus
 } from "../db/repositories/contractsRepository.js";
 
-import { findProfileById } from "../db/repositories/authRepository.js";
+import { findProfileById } from "../db/repositories/profileRepository.js";
 import {
   UserForbiddenError,
   NotFoundError,
   ConflictError
 } from "../errors/appErrors.js";
 
-export async function contractsCreation(
-  body: contractsRequestSchema,
-  user: userSchema
-): Promise<contractsResponseSchema> {
+export async function createContract(
+  user: JwtUser,
+  body: ContractRequest
+): Promise<ContractResponse> {
   if (user.type !== "client") {
     throw new UserForbiddenError("Only clients can create contracts");
   }
@@ -48,7 +47,7 @@ export async function contractsCreation(
     );
   }
 
-  const contract: contractsResponseSchema = await createContract({
+  const contract: ContractResponse = await createContractRepository({
     clientId: user.sub,
     ...body
   });
@@ -56,12 +55,10 @@ export async function contractsCreation(
   return contract;
 }
 
-export async function getContractById(
-  user: userSchema,
-  params: { id: string }
-): Promise<contractsResponseSchema> {
-  const contractId = params.id;
-
+export async function getContract(
+  user: JwtUser,
+  contractId: string
+): Promise<ContractResponse> {
   const contract = await findContractById(contractId, user.sub);
 
   if (!contract) {
@@ -71,7 +68,7 @@ export async function getContractById(
   return contract;
 }
 
-export async function getContracts(query: statusQuerySchema, user: userSchema) {
+export async function listContracts(user: JwtUser, query: ListContractsQuery) {
   const { status = activeStatus, page, pageSize } = query;
   const { contracts, total } = await findContractsByStatus(
     status,
@@ -81,19 +78,18 @@ export async function getContracts(query: statusQuerySchema, user: userSchema) {
   );
 
   return {
-    items: contracts.map((contract) => contractsResponse.parse(contract)),
+    items: contracts.map((contract) => contractResponse.parse(contract)),
     page,
     pageSize,
     total
   };
 }
 
-export async function updateContractStatus(
-  params: paramsSchema,
-  body: statusSchema,
-  user: userSchema
+export async function changeContractStatus(
+  user: JwtUser,
+  contractId: string,
+  body: ContractStatusBody
 ) {
-  const contractId = params.id;
   const contract = await findContractById(contractId, user.sub);
   if (!contract) {
     throw new NotFoundError("Contract Not Found");

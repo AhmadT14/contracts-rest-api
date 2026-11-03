@@ -1,11 +1,10 @@
 import { ERROR_CODES } from "../config/domain/constants.js";
-import { activeStatus } from "../config/schemas.js";
+import { activeStatus } from "../config/domain/contractStatus.js";
 import type {
-  jobsCreationRequestSchema,
-  pageQuerySchema,
-  paramsSchema,
-  paymentResponseSchema,
-  userSchema
+  JobCreationRequest,
+  PageQuery,
+  PaymentResponse,
+  JwtUser
 } from "../config/schemas.js";
 import {
   createJob as createJobRepository,
@@ -30,12 +29,10 @@ import {
 import { AppDataSource } from "../db/config.js";
 
 export async function createJob(
-  body: jobsCreationRequestSchema,
-  params: paramsSchema,
-  user: userSchema
+  user: JwtUser,
+  contractId: string,
+  body: JobCreationRequest
 ) {
-  const contractId = params.id;
-
   if (user.type !== "client") {
     throw new UserForbiddenError("Caller is not the contract client");
   }
@@ -55,13 +52,13 @@ export async function createJob(
   return await createJobRepository(body, contractId, user);
 }
 
-export async function getJobs(user: userSchema, query: pageQuerySchema) {
+export async function getJobs(user: JwtUser, query: PageQuery) {
   const contracts = await findUserContracts(user.sub);
   const ids = contracts.map((contract) => contract.id);
   return jobsPage(ids, query);
 }
 
-export async function getUnpaidJobs(user: userSchema, query: pageQuerySchema) {
+export async function getUnpaidJobs(user: JwtUser, query: PageQuery) {
   const contracts = await findUserContracts(user.sub);
   const ids = contracts
     .filter((contract) => contract.status === activeStatus)
@@ -71,7 +68,7 @@ export async function getUnpaidJobs(user: userSchema, query: pageQuerySchema) {
 
 async function jobsPage(
   contractIds: string[],
-  { page, pageSize }: pageQuerySchema,
+  { page, pageSize }: PageQuery,
   unpaidOnly = false
 ) {
   if (contractIds.length === 0) {
@@ -87,14 +84,14 @@ async function jobsPage(
 }
 
 export async function payJob(
-  user: userSchema,
-  params: paramsSchema
-): Promise<paymentResponseSchema> {
+  user: JwtUser,
+  jobId: string
+): Promise<PaymentResponse> {
   if (user.type !== "client") {
     throw new NotFoundError("Job not found");
   }
   return AppDataSource.transaction(async (manager) => {
-    const job = await lockJobForClient(manager, params.id, user.sub);
+    const job = await lockJobForClient(manager, jobId, user.sub);
     if (!job) throw new NotFoundError("Job not found");
     if (job.paid)
       throw new ConflictError("Job already paid", ERROR_CODES.JOB_ALREADY_PAID);
@@ -128,7 +125,7 @@ export async function payJob(
       contractorId,
       job.price
     );
-    const response: paymentResponseSchema = {
+    const response: PaymentResponse = {
       paymentId: payment.id,
       jobId: payment.jobId,
       amountPaid: payment.payment,

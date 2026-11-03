@@ -1,6 +1,8 @@
 export const PROFILE_TYPES = ["client", "contractor"] as const;
 export const CONTRACT_STATUSES = ["new", "in_progress", "terminated"] as const;
 
+export type ContractStatus = (typeof CONTRACT_STATUSES)[number];
+
 export const ERROR_CODES = {
   BAD_REQUEST: "BAD_REQUEST",
   INVALID_REQUEST: "INVALID_REQUEST",

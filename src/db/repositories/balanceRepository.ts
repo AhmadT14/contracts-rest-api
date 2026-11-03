@@ -1,6 +1,6 @@
 import { Job } from "../entities/Job.js";
 import { Profile } from "../entities/Profile.js";
-import { activeStatus } from "../../config/schemas.js";
+import { activeStatus } from "../../config/domain/contractStatus.js";
 import { EntityManager } from "typeorm";
 
 export async function lockClient(manager: EntityManager, clientId: string) {

@@ -1,10 +1,10 @@
 import argon2 from "argon2";
 import { QueryFailedError } from "typeorm";
-import { signUp, logIn, profile } from "../../src/services/authService.js";
-import * as repo from "../../src/db/repositories/authRepository.js";
+import { signUp, logIn, getProfile } from "../../src/services/authService.js";
+import * as repo from "../../src/db/repositories/profileRepository.js";
 import type { Profile } from "../../src/db/entities/Profile.js";
 
-vi.mock("../../src/db/repositories/authRepository.js");
+vi.mock("../../src/db/repositories/profileRepository.js");
 
 const stored = (overrides: Partial<Profile> = {}): Profile => ({
   id: "6a1f0b1e-8d9c-4c4f-9a49-6b6f0b1e8d9c",
@@ -108,11 +108,11 @@ describe("logIn", () => {
   });
 });
 
-describe("profile", () => {
+describe("getProfile", () => {
   it("returns the profile without passwordHash", async () => {
     vi.mocked(repo.findProfileById).mockResolvedValue(stored());
 
-    const result = await profile({ sub: stored().id, type: "client" });
+    const result = await getProfile({ sub: stored().id, type: "client" });
 
     expect(result.id).toBe(stored().id);
     expect(result).not.toHaveProperty("passwordHash");
@@ -122,7 +122,7 @@ describe("profile", () => {
     vi.mocked(repo.findProfileById).mockResolvedValue(null);
 
     await expect(
-      profile({ sub: stored().id, type: "client" })
+      getProfile({ sub: stored().id, type: "client" })
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });

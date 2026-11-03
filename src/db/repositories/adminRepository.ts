@@ -1,7 +1,17 @@
 import { AppDataSource } from "../config.js";
 import { Payments } from "../entities/Payments.js";
-import type { BestClientRow, BestProfessionRow } from "../../config/schemas.js";
 import { Profile } from "../entities/Profile.js";
+
+type BestProfessionRow = {
+  profession: string | null;
+  earned: string | number;
+};
+
+type BestClientRow = {
+  id: string;
+  fullName: string;
+  totalPaid: number;
+};
 
 const getProfileRepository = () => AppDataSource.getRepository(Profile);
 

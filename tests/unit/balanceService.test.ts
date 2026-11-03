@@ -33,7 +33,7 @@ describe("deposit", () => {
   });
 
   it.each([100, 50, 0.01])("allows %d (within 25%% of 400)", async (amount) => {
-    await expect(deposit({ amount }, client, CLIENT_ID)).resolves.toBe(amount);
+    await expect(deposit(client, CLIENT_ID, { amount })).resolves.toBe(amount);
     expect(repo.lockClient).toHaveBeenCalledWith(manager, CLIENT_ID);
     expect(repo.sumUnpaidJobs).toHaveBeenCalledWith(manager, CLIENT_ID);
     expect(repo.depositMoney).toHaveBeenCalledWith(manager, CLIENT_ID, amount);
@@ -41,7 +41,7 @@ describe("deposit", () => {
 
   it("rejects 100.01 with DEPOSIT_LIMIT_EXCEEDED", async () => {
     await expect(
-      deposit({ amount: 100.01 }, client, CLIENT_ID)
+      deposit(client, CLIENT_ID, { amount: 100.01 })
     ).rejects.toMatchObject({
       code: "DEPOSIT_LIMIT_EXCEEDED"
     });
@@ -52,7 +52,7 @@ describe("deposit", () => {
     vi.mocked(repo.sumUnpaidJobs).mockResolvedValue(0);
 
     await expect(
-      deposit({ amount: 0.01 }, client, CLIENT_ID)
+      deposit(client, CLIENT_ID, { amount: 0.01 })
     ).rejects.toMatchObject({
       code: "DEPOSIT_LIMIT_EXCEEDED"
     });
@@ -61,13 +61,13 @@ describe("deposit", () => {
   it("handles limits that are not exact in binary floating point", async () => {
     vi.mocked(repo.sumUnpaidJobs).mockResolvedValue(0.4);
 
-    await expect(deposit({ amount: 0.1 }, client, CLIENT_ID)).resolves.toBe(
+    await expect(deposit(client, CLIENT_ID, { amount: 0.1 })).resolves.toBe(
       0.1
     );
   });
 
   it("locks the client before reading the limit", async () => {
-    await deposit({ amount: 10 }, client, CLIENT_ID);
+    await deposit(client, CLIENT_ID, { amount: 10 });
 
     const [lockOrder] = vi.mocked(repo.lockClient).mock.invocationCallOrder;
     const [sumOrder] = vi.mocked(repo.sumUnpaidJobs).mock.invocationCallOrder;
@@ -78,14 +78,14 @@ describe("deposit", () => {
     vi.mocked(repo.lockClient).mockResolvedValue(null);
 
     await expect(
-      deposit({ amount: 10 }, client, CLIENT_ID)
+      deposit(client, CLIENT_ID, { amount: 10 })
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
     expect(repo.depositMoney).not.toHaveBeenCalled();
   });
 
   it("forbids a contractor", async () => {
     await expect(
-      deposit({ amount: 10 }, contractor, contractor.sub)
+      deposit(contractor, contractor.sub, { amount: 10 })
     ).rejects.toMatchObject({
       code: "FORBIDDEN"
     });
@@ -94,7 +94,7 @@ describe("deposit", () => {
 
   it("answers 404 when depositing into someone else's balance", async () => {
     await expect(
-      deposit({ amount: 10 }, client, contractor.sub)
+      deposit(client, contractor.sub, { amount: 10 })
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
     expect(repo.sumUnpaidJobs).not.toHaveBeenCalled();
     expect(repo.depositMoney).not.toHaveBeenCalled();

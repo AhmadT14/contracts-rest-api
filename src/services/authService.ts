@@ -1,16 +1,16 @@
 import { ERROR_CODES } from "../config/domain/constants.js";
 import type {
-  signUpRequestSchema,
-  signUpResponseSchema,
-  logInRequestSchema,
-  ProfileResponseSchema,
-  userSchema
+  SignUpRequest,
+  SignUpResponse,
+  LogInRequest,
+  ProfileResponse,
+  JwtUser
 } from "../config/schemas.js";
 import {
   createProfile,
   findProfileByUserName,
   findProfileById
-} from "../db/repositories/authRepository.js";
+} from "../db/repositories/profileRepository.js";
 import argon2 from "argon2";
 import {
   ConflictError,
@@ -19,9 +19,7 @@ import {
 } from "../errors/appErrors.js";
 import { isUniqueViolation } from "../errors/databaseErrors.js";
 
-export const signUp = async (
-  body: signUpRequestSchema
-): Promise<signUpResponseSchema> => {
+export const signUp = async (body: SignUpRequest): Promise<SignUpResponse> => {
   const { password, ...profileData } = body;
   const passwordHash = await argon2.hash(password);
   let profile;
@@ -41,7 +39,7 @@ export const signUp = async (
     throw error;
   }
 
-  const response: signUpResponseSchema = {
+  const response: SignUpResponse = {
     id: profile.id,
     userName: profile.userName,
     firstName: profile.firstName,
@@ -54,7 +52,7 @@ export const signUp = async (
   return response;
 };
 
-export const logIn = async (body: logInRequestSchema): Promise<userSchema> => {
+export const logIn = async (body: LogInRequest): Promise<JwtUser> => {
   const profile = await findProfileByUserName(body.userName);
 
   if (!profile) {
@@ -70,15 +68,13 @@ export const logIn = async (body: logInRequestSchema): Promise<userSchema> => {
   return { sub: profile.id, type: profile.type };
 };
 
-export const profile = async (
-  user: userSchema
-): Promise<ProfileResponseSchema> => {
+export const getProfile = async (user: JwtUser): Promise<ProfileResponse> => {
   const profile = await findProfileById(user.sub);
 
   if (!profile) {
     throw new NotFoundError("Profile not found");
   }
-  const response: ProfileResponseSchema = {
+  const response: ProfileResponse = {
     id: profile.id,
     userName: profile.userName,
     firstName: profile.firstName,

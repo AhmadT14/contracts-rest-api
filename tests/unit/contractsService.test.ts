@@ -1,17 +1,17 @@
 import type { UpdateResult } from "typeorm";
 import {
-  contractsCreation,
-  getContractById,
-  getContracts,
-  updateContractStatus
+  changeContractStatus,
+  createContract,
+  getContract,
+  listContracts
 } from "../../src/services/contractsService.js";
 import * as contractsRepo from "../../src/db/repositories/contractsRepository.js";
-import * as authRepo from "../../src/db/repositories/authRepository.js";
+import * as profileRepo from "../../src/db/repositories/profileRepository.js";
 import type { Contract } from "../../src/db/entities/Contract.js";
 import type { Profile } from "../../src/db/entities/Profile.js";
 
 vi.mock("../../src/db/repositories/contractsRepository.js");
-vi.mock("../../src/db/repositories/authRepository.js");
+vi.mock("../../src/db/repositories/profileRepository.js");
 
 const CLIENT_ID = "11111111-1111-4111-8111-111111111111";
 const CONTRACTOR_ID = "22222222-2222-4222-8222-222222222222";
@@ -40,16 +40,16 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 
-describe("contractsCreation", () => {
+describe("createContract", () => {
   const body = { contractorId: CONTRACTOR_ID, terms: "terms" };
 
   it("creates a contract for the calling client", async () => {
-    vi.mocked(authRepo.findProfileById).mockResolvedValue(
+    vi.mocked(profileRepo.findProfileById).mockResolvedValue(
       profileOf("contractor")
     );
     vi.mocked(contractsRepo.createContract).mockResolvedValue(contract());
 
-    const result = await contractsCreation(body, client);
+    const result = await createContract(client, body);
 
     expect(result.status).toBe("new");
     expect(contractsRepo.createContract).toHaveBeenCalledWith({
@@ -59,37 +59,39 @@ describe("contractsCreation", () => {
   });
 
   it("forbids (403) a contractor from creating a contract", async () => {
-    await expect(contractsCreation(body, contractorUser)).rejects.toMatchObject(
-      { code: "FORBIDDEN" }
-    );
+    await expect(createContract(contractorUser, body)).rejects.toMatchObject({
+      code: "FORBIDDEN"
+    });
     expect(contractsRepo.createContract).not.toHaveBeenCalled();
   });
 
   it("throws 404 when the contractor does not exist", async () => {
-    vi.mocked(authRepo.findProfileById).mockResolvedValue(null);
+    vi.mocked(profileRepo.findProfileById).mockResolvedValue(null);
 
-    await expect(contractsCreation(body, client)).rejects.toMatchObject({
+    await expect(createContract(client, body)).rejects.toMatchObject({
       code: "NOT_FOUND"
     });
   });
 
   it("refuses a contract with another client", async () => {
-    vi.mocked(authRepo.findProfileById).mockResolvedValue(profileOf("client"));
+    vi.mocked(profileRepo.findProfileById).mockResolvedValue(
+      profileOf("client")
+    );
 
-    await expect(contractsCreation(body, client)).rejects.toMatchObject({
+    await expect(createContract(client, body)).rejects.toMatchObject({
       code: "INVALID_CONTRACTOR"
     });
     expect(contractsRepo.createContract).not.toHaveBeenCalled();
   });
 });
 
-describe("getContractById", () => {
+describe("getContract", () => {
   it("returns the contract when the user is on it", async () => {
     vi.mocked(contractsRepo.findContractById).mockResolvedValue(contract());
 
-    await expect(
-      getContractById(client, { id: CONTRACT_ID })
-    ).resolves.toMatchObject({ id: CONTRACT_ID });
+    await expect(getContract(client, CONTRACT_ID)).resolves.toMatchObject({
+      id: CONTRACT_ID
+    });
     expect(contractsRepo.findContractById).toHaveBeenCalledWith(
       CONTRACT_ID,
       CLIENT_ID
@@ -99,23 +101,24 @@ describe("getContractById", () => {
   it("throws 404 when the contract is missing or not the user's", async () => {
     vi.mocked(contractsRepo.findContractById).mockResolvedValue(null);
 
-    await expect(
-      getContractById(client, { id: CONTRACT_ID })
-    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(getContract(client, CONTRACT_ID)).rejects.toMatchObject({
+      code: "NOT_FOUND"
+    });
   });
 });
 
-describe("getContracts", () => {
+describe("listContracts", () => {
   it("passes paging to the repository and returns a page", async () => {
     vi.mocked(contractsRepo.findContractsByStatus).mockResolvedValue({
       contracts: [contract("in_progress")],
       total: 7
     });
 
-    const result = await getContracts(
-      { status: "in_progress", page: 2, pageSize: 5 },
-      client
-    );
+    const result = await listContracts(client, {
+      status: "in_progress",
+      page: 2,
+      pageSize: 5
+    });
 
     expect(contractsRepo.findContractsByStatus).toHaveBeenCalledWith(
       "in_progress",
@@ -132,7 +135,7 @@ describe("getContracts", () => {
       total: 0
     });
 
-    await getContracts({ page: 1, pageSize: 20 }, client);
+    await listContracts(client, { page: 1, pageSize: 20 });
 
     expect(contractsRepo.findContractsByStatus).toHaveBeenCalledWith(
       "in_progress",
@@ -143,9 +146,7 @@ describe("getContracts", () => {
   });
 });
 
-describe("updateContractStatus", () => {
-  const params = { id: CONTRACT_ID };
-
+describe("changeContractStatus", () => {
   it.each([
     ["new", "in_progress"],
     ["new", "terminated"],
@@ -155,7 +156,7 @@ describe("updateContractStatus", () => {
     vi.mocked(contractsRepo.updateStatus).mockResolvedValue(updated(1));
 
     await expect(
-      updateContractStatus(params, { status: to }, client)
+      changeContractStatus(client, CONTRACT_ID, { status: to })
     ).resolves.toBe(to);
     expect(contractsRepo.updateStatus).toHaveBeenCalledWith(
       CLIENT_ID,
@@ -180,7 +181,7 @@ describe("updateContractStatus", () => {
       );
 
       await expect(
-        updateContractStatus(params, { status: to }, client)
+        changeContractStatus(client, CONTRACT_ID, { status: to })
       ).rejects.toMatchObject({
         code: "INVALID_STATUS_CHANGE"
       });
@@ -192,7 +193,7 @@ describe("updateContractStatus", () => {
     vi.mocked(contractsRepo.findContractById).mockResolvedValue(null);
 
     await expect(
-      updateContractStatus(params, { status: "in_progress" }, client)
+      changeContractStatus(client, CONTRACT_ID, { status: "in_progress" })
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
@@ -203,7 +204,7 @@ describe("updateContractStatus", () => {
     vi.mocked(contractsRepo.updateStatus).mockResolvedValue(updated(0));
 
     await expect(
-      updateContractStatus(params, { status: "in_progress" }, client)
+      changeContractStatus(client, CONTRACT_ID, { status: "in_progress" })
     ).rejects.toMatchObject({ code: "INVALID_STATUS_CHANGE" });
   });
 });

@@ -1,21 +1,21 @@
 import type { FastifyPluginCallback } from "fastify";
 import {
-  contractsCreation,
-  getContractById,
-  getContracts,
-  updateContractStatus
+  changeContractStatus,
+  createContract,
+  getContract,
+  listContracts
 } from "../services/contractsService.js";
 import {
-  statusQuery,
-  contractsRequest,
+  contractRequest,
+  contractResponse,
   contractsPage,
-  contractsResponse,
+  contractStatusBody,
   errorResponses,
-  status
+  idParams,
+  listContractsQuery
 } from "../config/schemas.js";
 import { authenticate } from "../middlewares/auth.js";
 import { ZodTypeProvider } from "fastify-type-provider-zod";
-import { z } from "zod";
 
 const contractsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
   const typedFastify = fastify.withTypeProvider<ZodTypeProvider>();
@@ -24,16 +24,16 @@ const contractsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
     "/",
     {
       schema: {
-        body: contractsRequest,
+        body: contractRequest,
         response: {
-          201: contractsResponse,
+          201: contractResponse,
           ...errorResponses(400, 401, 403, 404, 409)
         }
       },
       onRequest: [authenticate]
     },
     async (request, reply) => {
-      const response = await contractsCreation(request.body, request.user);
+      const response = await createContract(request.user, request.body);
       reply.code(201).send(response);
     }
   );
@@ -41,13 +41,13 @@ const contractsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
     "/:id",
     {
       schema: {
-        params: z.object({ id: z.uuid() }),
-        response: { 200: contractsResponse, ...errorResponses(400, 401, 404) }
+        params: idParams,
+        response: { 200: contractResponse, ...errorResponses(400, 401, 404) }
       },
       onRequest: [authenticate]
     },
     async (request, reply) => {
-      const response = await getContractById(request.user, request.params);
+      const response = await getContract(request.user, request.params.id);
       reply.code(200).send(response);
     }
   );
@@ -55,13 +55,13 @@ const contractsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
     "/",
     {
       schema: {
-        querystring: statusQuery,
+        querystring: listContractsQuery,
         response: { 200: contractsPage, ...errorResponses(400, 401) }
       },
       onRequest: [authenticate]
     },
     async (request, reply) => {
-      const response = await getContracts(request.query, request.user);
+      const response = await listContracts(request.user, request.query);
       reply.code(200).send(response);
     }
   );
@@ -69,17 +69,20 @@ const contractsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
     "/:id/status",
     {
       schema: {
-        params: z.object({ id: z.uuid() }),
-        body: status,
-        response: { 200: status, ...errorResponses(400, 401, 404, 409) }
+        params: idParams,
+        body: contractStatusBody,
+        response: {
+          200: contractStatusBody,
+          ...errorResponses(400, 401, 404, 409)
+        }
       },
       onRequest: [authenticate]
     },
     async (request, reply) => {
-      const response = await updateContractStatus(
-        request.params,
-        request.body,
-        request.user
+      const response = await changeContractStatus(
+        request.user,
+        request.params.id,
+        request.body
       );
       reply.code(200).send({
         status: response
