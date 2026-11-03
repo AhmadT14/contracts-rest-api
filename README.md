@@ -22,6 +22,7 @@ The design (schema, every endpoint, layers, how money is stored) is in [Design.m
 | `npm run dev`              | Build and start the server                          |
 | `npm run build`            | Compile TypeScript to `dist/`                       |
 | `npm run migrate`          | Run pending migrations                              |
+| `npm run seed`             | Fill the database with sample data (safe to rerun)  |
 | `npm run lint`             | ESLint (type-checked rules)                         |
 | `npm run typecheck`        | TypeScript with no output                           |
 | `npm test`                 | Unit and integration tests                          |
@@ -114,7 +115,13 @@ curl -X POST localhost:3000/balances/deposit/<your-uuid> \
 
 ### Admin
 
+`isAdmin` can't be set through `/signup`. `npm run seed` creates the only admin, `admin` / `password123`. It also creates `client1`–`client3` and `contractor1`–`contractor3` with the same password, plus contracts, jobs and payments (several in January 2026). If the `admin` user already exists, the seed does nothing.
+
 ```bash
+ADMIN_TOKEN=$(curl -s -X POST localhost:3000/login \
+  -H 'Content-Type: application/json' \
+  -d '{"userName":"admin","password":"password123"}' | jq -r .token)
+
 # Profession that earned the most (dates are YYYY-MM-DD, both inclusive)
 curl "localhost:3000/admin/best-profession?start=2026-01-01&end=2026-01-31" \
   -H "Authorization: Bearer $ADMIN_TOKEN"
