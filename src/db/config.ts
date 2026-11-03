@@ -8,7 +8,7 @@ import { Payments } from "./entities/Payments.js";
 
 export const AppDataSource = new DataSource({
   type: "postgres",
-  url: env.DB_URL,
+  url: env.DATABASE_URL,
   entities: [Profile, Contract, Job, Payments],
   migrations: ["dist/db/migrations/*.js"],
   synchronize: false

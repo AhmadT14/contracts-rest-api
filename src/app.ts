@@ -6,7 +6,7 @@ await AppDataSource.initialize();
 
 const fastify = await buildApp();
 
-fastify.listen({ host: "0.0.0.0", port: env.SERVER_PORT }, function (err) {
+fastify.listen({ host: "0.0.0.0", port: env.PORT }, function (err) {
   if (err) {
     fastify.log.error(err);
     process.exit(1);

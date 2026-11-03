@@ -69,6 +69,15 @@ describe("POST /jobs/:id/pay", () => {
     const paid = await getJob(job);
     expect(paid.paid).toBe(true);
     expect(paid.paymentDate).toBeInstanceOf(Date);
+    const payments = await AppDataSource.getRepository(Payments).find();
+    expect(payments).toHaveLength(1);
+    expect(payments[0]).toMatchObject({
+      jobId: job.id,
+      payerId: client.id,
+      receiverId: contractor.id,
+      status: "completed"
+    });
+    expect(Number(String(payments[0]?.payment))).toBe(75.5);
   });
 
   it("allows a balance exactly equal to the price, leaving 0", async () => {
@@ -197,12 +206,25 @@ describe("POST /jobs/:id/pay", () => {
     }
     const before = await totalBalance();
 
+    const sequential: number[] = [];
     for (const [job, client] of jobs) {
-      await pay(job, client);
+      sequential.push((await pay(job, client)).statusCode);
     }
-    // Some of these succeed and some hit INSUFFICIENT_FUNDS; money must only move.
-    await Promise.all(jobs.map(([job, client]) => pay(job, client)));
 
+    expect(sequential.filter((status) => status === 200)).toHaveLength(10);
+    expect(await getBalance(clientA)).toBe(232.82);
+    expect(await getBalance(clientB)).toBe(0);
+
+    const contract = await createContract(clientA, contractorB);
+    const fresh = await Promise.all(
+      [1, 2, 3, 4, 5].map(() => createJob(contract, 100))
+    );
+    const concurrent = await Promise.all(fresh.map((job) => pay(job, clientA)));
+    const statuses = concurrent.map((res) => res.statusCode);
+
+    expect(statuses.filter((status) => status === 200)).toHaveLength(2);
+    expect(statuses.filter((status) => status === 409)).toHaveLength(3);
+    expect(await getBalance(clientA)).toBe(32.82);
     expect(await totalBalance()).toBe(before);
   });
 });

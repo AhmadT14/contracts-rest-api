@@ -24,7 +24,6 @@ export async function createJob(
   newJob.contractId = contractId;
 
   return AppDataSource.transaction(async (manager) => {
-    await manager.save(newJob);
     const result = await manager.update(
       Contract,
       {

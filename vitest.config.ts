@@ -5,17 +5,18 @@ import { defineConfig } from "vitest/config";
 dotenv.config({ quiet: true });
 
 const devUrl =
-  process.env.DB_URL ?? "postgresql://username:pass@localhost:5432/contracts";
-const testDbUrl = process.env.TEST_DB_URL ?? `${devUrl}_test`;
+  process.env.DATABASE_URL ??
+  "postgresql://username:pass@localhost:5432/contracts";
+const testDbUrl = process.env.TEST_DATABASE_URL ?? `${devUrl}_test`;
 
 export default defineConfig({
   plugins: [swc.vite({ module: { type: "es6" } })],
   test: {
     globals: true,
     env: {
-      DB_URL: testDbUrl,
-      JWT_SECRET: "test-secret",
-      SERVER_PORT: "3000",
+      DATABASE_URL: testDbUrl,
+      JWT_SECRET: "test-secret-that-is-at-least-32-characters",
+      PORT: "3000",
       TZ: "UTC"
     },
     coverage: {

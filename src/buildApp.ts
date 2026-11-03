@@ -62,7 +62,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
   await fastify.register(fastifySwaggerUi, { routePrefix: "/docs" });
 
   const database = new Pool({
-    connectionString: options.databaseUrl ?? env.DB_URL,
+    connectionString: options.databaseUrl ?? env.DATABASE_URL,
     connectionTimeoutMillis: 2000
   });
 

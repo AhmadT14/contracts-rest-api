@@ -21,12 +21,12 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "${SERVER_PORT}:3000"
+      - "${PORT}:3000"
     volumes:
       - ./src:/app/src
     environment:
-      SERVER_PORT: 3000
-      DB_URL: postgresql://${DB_USERNAME}:${DB_PASSWORD}@db:5432/${DB_NAME}
+      PORT: 3000
+      DATABASE_URL: postgresql://${DB_USERNAME}:${DB_PASSWORD}@db:5432/${DB_NAME}
       JWT_SECRET: ${JWT_SECRET}
     command: sh -c "npm run migrate && npm run seed && npm run dev"
     depends_on:

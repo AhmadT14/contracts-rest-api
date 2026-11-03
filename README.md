@@ -38,12 +38,12 @@ Use one way or the other: both serve the API on port 3000, so stop `backend` (`d
 
 | Variable                                           | Example                                               | Used for                      |
 | -------------------------------------------------- | ----------------------------------------------------- | ----------------------------- |
-| `DB_URL`                                           | `postgresql://username:pass@localhost:5432/contracts` | Database connection           |
+| `DATABASE_URL`                                     | `postgresql://username:pass@localhost:5432/contracts` | Database connection           |
 | `JWT_SECRET`                                       | a long random string                                  | Signing login tokens          |
-| `SERVER_PORT`                                      | `3000`                                                | HTTP port                     |
+| `PORT`                                             | `3000`                                                | HTTP port                     |
 | `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME`, `DB_PORT` | see `.env.example`                                    | Only for `docker-compose.yml` |
 
-`DB_URL`, `JWT_SECRET` and `SERVER_PORT` are validated with Zod at startup. If one is missing or invalid, the app stops with a message naming it.
+`DATABASE_URL`, `JWT_SECRET` (at least 32 characters) and `PORT` are validated with Zod at startup. If any is missing or invalid, the app prints one line per variable (for example `PORT is required`) and exits with code 1.
 
 ### Scripts
 
@@ -263,4 +263,4 @@ Services throw errors that carry only a code. The error handler maps each code t
 
 ## Testing
 
-Integration tests run against a separate database whose name must end in `_test`. By default it is your `DB_URL` with `_test` added (`contracts_test`); set `TEST_DB_URL` to use another one. The test setup creates the database if needed, runs the migrations, and empties the tables before each test.
+Integration tests run against a separate database whose name must end in `_test`. By default it is your `DATABASE_URL` with `_test` added (`contracts_test`); set `TEST_DATABASE_URL` to use another one. The test setup creates the database if needed, runs the migrations, and empties the tables before each test.

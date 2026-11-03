@@ -12,7 +12,7 @@ const migrations = Object.values(migrationModules).flatMap((module) =>
 );
 
 export default async function setup(project: TestProject) {
-  const url = project.config.env.DB_URL;
+  const url = project.config.env.DATABASE_URL;
   if (!url || !new URL(url).pathname.endsWith("_test")) {
     throw new Error(
       `Refusing to reset "${url ?? ""}": the test database name must end in _test`

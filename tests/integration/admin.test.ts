@@ -306,4 +306,39 @@ describe("admin analytics", () => {
       expect(parseBody(res, bestClientsResponse)).toEqual([]);
     });
   });
+
+  describe("with payments made through POST /jobs/:id/pay", () => {
+    it("counts what the pay endpoint records", async () => {
+      const client = await createClient({
+        firstName: "Sara",
+        lastName: "Ali",
+        balance: 500
+      });
+      const contract = await contractFor("Designer", client);
+      for (const price of [120.5, 79.5]) {
+        const job = await createJob(contract, price);
+        const res = await app.inject({
+          method: "POST",
+          url: `/jobs/${job.id}/pay`,
+          headers: authHeader(app, client)
+        });
+        expect(res.statusCode).toBe(200);
+      }
+      // A range around now, so the test doesn't depend on the exact day it runs.
+      const day = (offset: number) =>
+        new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+      const today = `start=${day(-1)}&end=${day(1)}`;
+
+      const profession = await get(`/admin/best-profession?${today}`);
+      const clients = await get(`/admin/best-clients?${today}`);
+
+      expect(parseBody(profession, bestProfessionResponse)).toEqual({
+        profession: "Designer",
+        earned: 200
+      });
+      expect(parseBody(clients, bestClientsResponse)).toEqual([
+        { id: client.id, fullName: "Sara Ali", totalPaid: 200 }
+      ]);
+    });
+  });
 });

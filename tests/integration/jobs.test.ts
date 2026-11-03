@@ -9,6 +9,7 @@ import {
   createJob,
   createTestApp,
   errorOf,
+  getContract,
   parseBody,
   type App
 } from "./helpers.js";
@@ -27,9 +28,13 @@ describe("jobs", () => {
   const countJobs = () => AppDataSource.getRepository(Job).count();
 
   describe("POST /contracts/:id/jobs", () => {
-    it("lets the contract's client add a job", async () => {
+    it("lets the contract's client add a job and moves a new contract to in_progress", async () => {
       const client = await createClient();
-      const contract = await createContract(client, await createContractor());
+      const contract = await createContract(
+        client,
+        await createContractor(),
+        "new"
+      );
 
       const res = await app.inject({
         method: "POST",
@@ -47,6 +52,7 @@ describe("jobs", () => {
         contractId: contract.id
       });
       expect(await countJobs()).toBe(1);
+      expect((await getContract(contract)).status).toBe("in_progress");
     });
 
     it("returns 404 to a client who is not on the contract", async () => {

@@ -6,11 +6,21 @@ import {
 } from "../../src/services/jobsService.js";
 import * as jobsRepo from "../../src/db/repositories/jobsRepository.js";
 import * as contractsRepo from "../../src/db/repositories/contractsRepository.js";
+import type { EntityManager } from "typeorm";
 import type { Contract } from "../../src/db/entities/Contract.js";
 import type { Job } from "../../src/db/entities/Job.js";
+import type { Payments } from "../../src/db/entities/Payments.js";
+import type { Profile } from "../../src/db/entities/Profile.js";
 
 vi.mock("../../src/db/repositories/jobsRepository.js");
 vi.mock("../../src/db/repositories/contractsRepository.js");
+
+const manager = {} as EntityManager;
+vi.mock("../../src/db/config.js", () => ({
+  AppDataSource: {
+    transaction: (work: (m: EntityManager) => Promise<unknown>) => work(manager)
+  }
+}));
 
 const CLIENT_ID = "11111111-1111-4111-8111-111111111111";
 const CONTRACTOR_ID = "22222222-2222-4222-8222-222222222222";
@@ -128,23 +138,130 @@ describe("getUnpaidJobs", () => {
 });
 
 describe("payJob", () => {
-  it("pays through the repository as the calling client", async () => {
-    const receipt = {
-      paymentId: "55555555-5555-4555-8555-555555555555",
+  const PAYMENT_ID = "55555555-5555-4555-8555-555555555555";
+
+  const unpaidJob = (overrides: Partial<Job> = {}): Job =>
+    ({
+      id: JOB_ID,
+      price: 10,
+      paid: false,
+      contract: contract(CONTRACT_ID, "in_progress"),
+      ...overrides
+    }) as Job;
+
+  beforeEach(() => {
+    vi.mocked(jobsRepo.lockJobForClient).mockResolvedValue(unpaidJob());
+    vi.mocked(jobsRepo.lockProfiles).mockResolvedValue([
+      { id: CLIENT_ID } as Profile,
+      { id: CONTRACTOR_ID } as Profile
+    ]);
+    vi.mocked(jobsRepo.debitIfSufficient).mockResolvedValue(true);
+    vi.mocked(jobsRepo.insertPayment).mockResolvedValue({
+      id: PAYMENT_ID,
+      jobId: JOB_ID,
+      payment: 10
+    } as Payments);
+    vi.mocked(jobsRepo.findProfileBalance).mockResolvedValue(0);
+  });
+
+  const expectNothingWritten = () => {
+    expect(jobsRepo.credit).not.toHaveBeenCalled();
+    expect(jobsRepo.markPaid).not.toHaveBeenCalled();
+    expect(jobsRepo.insertPayment).not.toHaveBeenCalled();
+  };
+
+  it("moves the money, marks the job paid and records the payment", async () => {
+    await expect(payJob(client, { id: JOB_ID })).resolves.toEqual({
+      paymentId: PAYMENT_ID,
       jobId: JOB_ID,
       amountPaid: 10,
       payerBalance: 0
-    };
-    vi.mocked(jobsRepo.payJob).mockResolvedValue(receipt);
+    });
 
-    await expect(payJob(client, { id: JOB_ID })).resolves.toEqual(receipt);
-    expect(jobsRepo.payJob).toHaveBeenCalledWith(JOB_ID, CLIENT_ID);
+    expect(jobsRepo.lockJobForClient).toHaveBeenCalledWith(
+      manager,
+      JOB_ID,
+      CLIENT_ID
+    );
+    expect(jobsRepo.debitIfSufficient).toHaveBeenCalledWith(
+      manager,
+      CLIENT_ID,
+      10
+    );
+    expect(jobsRepo.credit).toHaveBeenCalledWith(manager, CONTRACTOR_ID, 10);
+    expect(jobsRepo.markPaid).toHaveBeenCalledWith(manager, JOB_ID);
+    expect(jobsRepo.insertPayment).toHaveBeenCalledWith(
+      manager,
+      JOB_ID,
+      CLIENT_ID,
+      CONTRACTOR_ID,
+      10
+    );
+  });
+
+  it("locks the job before the profiles, and debits only after both", async () => {
+    await payJob(client, { id: JOB_ID });
+
+    const [lockJob] = vi.mocked(jobsRepo.lockJobForClient).mock
+      .invocationCallOrder;
+    const [lockProfiles] = vi.mocked(jobsRepo.lockProfiles).mock
+      .invocationCallOrder;
+    const [debit] = vi.mocked(jobsRepo.debitIfSufficient).mock
+      .invocationCallOrder;
+    expect(lockJob).toBeLessThan(lockProfiles);
+    expect(lockProfiles).toBeLessThan(debit);
   });
 
   it("answers a contractor with 404, like any job that isn't theirs to pay", async () => {
     await expect(payJob(contractor, { id: JOB_ID })).rejects.toMatchObject({
       code: "NOT_FOUND"
     });
-    expect(jobsRepo.payJob).not.toHaveBeenCalled();
+    expect(jobsRepo.lockJobForClient).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 when the job isn't the client's", async () => {
+    vi.mocked(jobsRepo.lockJobForClient).mockResolvedValue(null);
+
+    await expect(payJob(client, { id: JOB_ID })).rejects.toMatchObject({
+      code: "NOT_FOUND"
+    });
+    expect(jobsRepo.debitIfSufficient).not.toHaveBeenCalled();
+    expectNothingWritten();
+  });
+
+  it("rejects a job that is already paid", async () => {
+    vi.mocked(jobsRepo.lockJobForClient).mockResolvedValue(
+      unpaidJob({ paid: true })
+    );
+
+    await expect(payJob(client, { id: JOB_ID })).rejects.toMatchObject({
+      code: "JOB_ALREADY_PAID"
+    });
+    expect(jobsRepo.debitIfSufficient).not.toHaveBeenCalled();
+    expectNothingWritten();
+  });
+
+  it.each(["new", "terminated"] as const)(
+    "rejects a job on a %s contract",
+    async (status) => {
+      vi.mocked(jobsRepo.lockJobForClient).mockResolvedValue(
+        unpaidJob({ contract: contract(CONTRACT_ID, status) })
+      );
+
+      await expect(payJob(client, { id: JOB_ID })).rejects.toMatchObject({
+        code: "CONTRACT_NOT_ACTIVE"
+      });
+      expect(jobsRepo.debitIfSufficient).not.toHaveBeenCalled();
+      expectNothingWritten();
+    }
+  );
+
+  it("rejects the payment when the debit finds too little money", async () => {
+    vi.mocked(jobsRepo.debitIfSufficient).mockResolvedValue(false);
+
+    await expect(payJob(client, { id: JOB_ID })).rejects.toMatchObject({
+      code: "INSUFFICIENT_FUNDS"
+    });
+    expectNothingWritten();
   });
 });
