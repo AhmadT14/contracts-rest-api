@@ -41,9 +41,9 @@ export class Contract {
   @JoinColumn({ name: "contractorId" })
   contractor!: Profile;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: "timestamptz" })
   createdAt!: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ type: "timestamptz" })
   updatedAt!: Date;
 }

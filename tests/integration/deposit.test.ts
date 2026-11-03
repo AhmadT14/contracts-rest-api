@@ -1,3 +1,4 @@
+import { AppDataSource } from "../../src/db/config.js";
 import type { Profile } from "../../src/db/entities/Profile.js";
 import {
   authHeader,
@@ -54,6 +55,32 @@ describe("POST /balances/deposit/:userId", () => {
       expect(await getBalance(client)).toBe(expected);
     }
   );
+
+  it("waits for a payment holding the client's row, then checks the new limit", async () => {
+    const client = await createClient();
+    const contract = await createContract(client, await createContractor());
+    const job = await createJob(contract, 400);
+
+    // Hold the client's row and pay the only job, like payJob, while a deposit arrives.
+    const payment = AppDataSource.createQueryRunner();
+    await payment.connect();
+    await payment.startTransaction();
+    await payment.query(`SELECT id FROM profile WHERE id = $1 FOR UPDATE`, [
+      client.id
+    ]);
+    await payment.query(`UPDATE job SET paid = true WHERE id = $1`, [job.id]);
+
+    const pending = deposit(client, 100);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await payment.commitTransaction();
+    await payment.release();
+    const res = await pending;
+
+    // Read before the payment, the limit was 100; after it there is nothing unpaid.
+    expect(res.statusCode).toBe(409);
+    expect(errorOf(res).code).toBe("DEPOSIT_LIMIT_EXCEEDED");
+    expect(await getBalance(client)).toBe(0);
+  });
 
   it("rejects 100.01 with 409 DEPOSIT_LIMIT_EXCEEDED", async () => {
     const client = await clientWithUnpaid400();
@@ -117,7 +144,10 @@ describe("POST /balances/deposit/:userId", () => {
     ["zero", 0],
     ["negative", -10],
     ["more than 2 decimals", 10.001],
-    ["not a number", "ten"]
+    ["not a number", "ten"],
+    ["boolean", true],
+    ["numeric string", "10"],
+    ["exponent string", "1e1"]
   ])("returns 400 for a %s amount", async (_name, amount) => {
     const client = await clientWithUnpaid400();
 

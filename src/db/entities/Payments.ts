@@ -54,6 +54,6 @@ export class Payments {
   })
   status!: "completed" | "failed";
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: "timestamptz" })
   createdAt!: Date;
 }

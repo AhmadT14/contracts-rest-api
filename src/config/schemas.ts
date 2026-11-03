@@ -2,14 +2,23 @@ import { z } from "zod";
 import type { infer as ZodInfer } from "zod";
 import { CONTRACT_STATUSES, PROFILE_TYPES } from "./domain/constants.js";
 
-export const signUpRequest = z.object({
+const signUpFields = z.object({
   userName: z.string().min(3).max(30),
   password: z.string().min(8),
   firstName: z.string(),
-  lastName: z.string(),
-  type: z.enum(PROFILE_TYPES),
-  profession: z.string().nullable().optional()
+  lastName: z.string()
 });
+
+export const signUpRequest = z.discriminatedUnion("type", [
+  signUpFields.extend({
+    type: z.literal("client"),
+    profession: z.null().optional()
+  }),
+  signUpFields.extend({
+    type: z.literal("contractor"),
+    profession: z.string().trim().min(1)
+  })
+]);
 export const signUpResponse = z.object({
   id: z.uuid(),
   userName: z.string(),
@@ -65,7 +74,7 @@ export const status = z.object({
   status: z.enum(CONTRACT_STATUSES)
 });
 
-const money = z.coerce
+const money = z
   .number()
   .positive()
   .refine(

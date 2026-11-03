@@ -7,8 +7,10 @@ import {
 } from "../errors/appErrors.js";
 import {
   sumUnpaidJobs,
-  depositMoney
+  depositMoney,
+  lockClient
 } from "../db/repositories/balanceRepository.js";
+import { AppDataSource } from "../db/config.js";
 
 const DEPOSIT_LIMIT_PERCENT = 25;
 
@@ -27,17 +29,22 @@ export async function deposit(
     throw new UserForbiddenError("User is not a client");
   }
 
-  const unpaidTotal = await sumUnpaidJobs(user.sub);
+  return await AppDataSource.transaction(async (manager) => {
+    if (!(await lockClient(manager, user.sub))) {
+      throw new NotFoundError("User not found");
+    }
+    const unpaidTotal = await sumUnpaidJobs(manager, user.sub);
 
-  if (
-    toCents(body.amount) * 100 >
-    toCents(unpaidTotal) * DEPOSIT_LIMIT_PERCENT
-  ) {
-    throw new ConflictError(
-      `Deposit ${String(body.amount)} is more than ${String(DEPOSIT_LIMIT_PERCENT)}% of unpaid jobs (${String(unpaidTotal)})`,
-      ERROR_CODES.DEPOSIT_LIMIT_EXCEEDED
-    );
-  }
-  const balance = await depositMoney(user.sub, body.amount);
-  return balance;
+    if (
+      toCents(body.amount) * 100 >
+      toCents(unpaidTotal) * DEPOSIT_LIMIT_PERCENT
+    ) {
+      throw new ConflictError(
+        `Deposit ${String(body.amount)} is more than ${String(DEPOSIT_LIMIT_PERCENT)}% of unpaid jobs (${String(unpaidTotal)})`,
+        ERROR_CODES.DEPOSIT_LIMIT_EXCEEDED
+      );
+    }
+
+    return await depositMoney(manager, user.sub, body.amount);
+  });
 }

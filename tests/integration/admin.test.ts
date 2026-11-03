@@ -10,6 +10,7 @@ import {
   parseBody,
   type App
 } from "./helpers.js";
+import { AppDataSource } from "../../src/db/config.js";
 import type { Profile } from "../../src/db/entities/Profile.js";
 import { bestClientsResponse } from "../../src/config/schemas.js";
 
@@ -117,6 +118,34 @@ describe("admin analytics", () => {
         profession: "Designer",
         earned: 150
       });
+    });
+
+    it("uses UTC day boundaries whatever Node's timezone is", async () => {
+      const programmer = await contractFor("Programmer");
+      const designer = await contractFor("Designer");
+      const inRange = await createPaidJob(programmer, 50, JAN_15);
+      const outOfRange = await createPaidJob(designer, 500, JAN_15);
+      // Timestamps written by Postgres itself, like the now() default on a real payment.
+      const setPaidAt = (jobId: string, utc: string) =>
+        AppDataSource.query(
+          `UPDATE payments SET "createdAt" = $2::timestamptz WHERE "jobId" = $1`,
+          [jobId, utc]
+        );
+      await setPaidAt(inRange.id, "2026-01-01 00:30:00+00");
+      await setPaidAt(outOfRange.id, "2026-02-01 01:00:00+00");
+
+      const nodeTimezone = process.env.TZ;
+      process.env.TZ = "Asia/Gaza";
+      try {
+        const res = await get(`/admin/best-profession?${range}`);
+
+        expect(parseBody(res, bestProfessionResponse)).toEqual({
+          profession: "Programmer",
+          earned: 50
+        });
+      } finally {
+        process.env.TZ = nodeTimezone;
+      }
     });
 
     it("counts the start day and ignores payments outside the range", async () => {

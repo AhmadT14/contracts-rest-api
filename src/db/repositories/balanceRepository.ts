@@ -1,12 +1,17 @@
-import { AppDataSource } from "../config.js";
 import { Job } from "../entities/Job.js";
 import { Profile } from "../entities/Profile.js";
 import { activeStatus } from "../../config/schemas.js";
+import { EntityManager } from "typeorm";
 
-const getJobRepository = () => AppDataSource.getRepository(Job);
+export async function lockClient(manager: EntityManager, clientId: string) {
+  return await manager.findOne(Profile, {
+    where: { id: clientId },
+    lock: { mode: "pessimistic_write" }
+  });
+}
 
-export async function sumUnpaidJobs(clientId: string) {
-  const total = await getJobRepository().sum("price", {
+export async function sumUnpaidJobs(manager: EntityManager, clientId: string) {
+  const total = await manager.sum(Job, "price", {
     contract: { clientId: clientId, status: activeStatus },
     paid: false
   });
@@ -14,10 +19,12 @@ export async function sumUnpaidJobs(clientId: string) {
 }
 
 export async function depositMoney(
+  manager: EntityManager,
   clientId: string,
   amount: number
 ): Promise<number> {
-  const result = await AppDataSource.createQueryBuilder()
+  const result = await manager
+    .createQueryBuilder()
     .update(Profile)
     .set({ balance: () => `"balance" + :amount` })
     .where("id = :id", { id: clientId })

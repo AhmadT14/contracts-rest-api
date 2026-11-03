@@ -106,7 +106,9 @@ describe("jobs", () => {
       ["missing description", { price: 10 }],
       ["zero price", { description: "x", price: 0 }],
       ["negative price", { description: "x", price: -5 }],
-      ["more than 2 decimals", { description: "x", price: 10.001 }]
+      ["more than 2 decimals", { description: "x", price: 10.001 }],
+      ["boolean price", { description: "x", price: true }],
+      ["string price", { description: "x", price: "1e1" }]
     ])("returns 400 for %s", async (_name, payload) => {
       const client = await createClient();
       const contract = await createContract(client, await createContractor());

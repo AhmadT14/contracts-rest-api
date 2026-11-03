@@ -101,7 +101,17 @@ describe("auth & profiles", () => {
       ["username longer than 30", { userName: "a".repeat(31) }],
       ["password shorter than 8", { password: "1234567" }],
       ["unknown type", { type: "admin" }],
-      ["missing type", { type: undefined }]
+      ["missing type", { type: undefined }],
+      ["contractor without a profession", { type: "contractor" }],
+      [
+        "contractor with a null profession",
+        { type: "contractor", profession: null }
+      ],
+      [
+        "contractor with a blank profession",
+        { type: "contractor", profession: "  " }
+      ],
+      ["client with a profession", { type: "client", profession: "Designer" }]
     ])("returns 400 for %s", async (_name, change) => {
       const res = await signup({ ...validSignup, ...change });
 

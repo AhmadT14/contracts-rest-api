@@ -32,7 +32,7 @@ export class Job {
   @Column({ nullable: false, default: false })
   paid!: boolean;
 
-  @Column({ type: "timestamp", nullable: true })
+  @Column({ type: "timestamptz", nullable: true })
   paymentDate!: Date | null;
 
   @ManyToOne(() => Contract, { nullable: false })
@@ -42,9 +42,9 @@ export class Job {
   @Column()
   contractId!: string;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: "timestamptz" })
   createdAt!: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ type: "timestamptz" })
   updatedAt!: Date;
 }

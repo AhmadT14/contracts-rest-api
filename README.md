@@ -161,7 +161,7 @@ curl "localhost:3000/admin/best-clients?start=2026-01-01&end=2026-01-31&limit=3"
   -H "Authorization: Bearer $ADMIN_TOKEN"
 ```
 
-Both queries count only `completed` payments in the date range.
+Both queries count only `completed` payments in the date range. Days are UTC days: `end=2026-01-31` counts payments up to `2026-02-01T00:00:00Z`, whatever timezone the server runs in.
 
 **Ties:**
 
