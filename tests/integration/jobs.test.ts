@@ -8,6 +8,7 @@ import {
   createContractor,
   createJob,
   createTestApp,
+  errorOf,
   parseBody,
   type App
 } from "./helpers.js";
@@ -96,7 +97,8 @@ describe("jobs", () => {
         payload: { description: "Logo", price: 10 }
       });
 
-      expect(res.statusCode).toBe(422);
+      expect(res.statusCode).toBe(409);
+      expect(errorOf(res).code).toBe("CONTRACT_TERMINATED");
       expect(await countJobs()).toBe(0);
     });
 

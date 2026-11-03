@@ -31,7 +31,6 @@ describe("deposit", () => {
     await expect(
       deposit({ amount: 100.01 }, client, CLIENT_ID)
     ).rejects.toMatchObject({
-      statusCode: 409,
       code: "DEPOSIT_LIMIT_EXCEEDED"
     });
     expect(repo.depositMoney).not.toHaveBeenCalled();
@@ -59,7 +58,7 @@ describe("deposit", () => {
     await expect(
       deposit({ amount: 10 }, contractor, contractor.sub)
     ).rejects.toMatchObject({
-      statusCode: 403
+      code: "FORBIDDEN"
     });
     expect(repo.depositMoney).not.toHaveBeenCalled();
   });
@@ -67,7 +66,7 @@ describe("deposit", () => {
   it("answers 404 when depositing into someone else's balance", async () => {
     await expect(
       deposit({ amount: 10 }, client, contractor.sub)
-    ).rejects.toMatchObject({ statusCode: 404 });
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
     expect(repo.sumUnpaidJobs).not.toHaveBeenCalled();
     expect(repo.depositMoney).not.toHaveBeenCalled();
   });

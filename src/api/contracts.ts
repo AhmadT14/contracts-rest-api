@@ -27,7 +27,7 @@ const contractsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
         body: contractsRequest,
         response: {
           201: contractsResponse,
-          ...errorResponses(400, 401, 403, 404, 422)
+          ...errorResponses(400, 401, 403, 404, 409)
         }
       },
       onRequest: [authenticate]

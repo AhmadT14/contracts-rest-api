@@ -53,7 +53,7 @@ describe("createJob", () => {
 
   it("forbids a contractor", async () => {
     await expect(createJob(body, params, contractor)).rejects.toMatchObject({
-      statusCode: 403
+      code: "FORBIDDEN"
     });
     expect(jobsRepo.createJob).not.toHaveBeenCalled();
   });
@@ -62,7 +62,7 @@ describe("createJob", () => {
     vi.mocked(contractsRepo.findContractById).mockResolvedValue(null);
 
     await expect(createJob(body, params, client)).rejects.toMatchObject({
-      statusCode: 404
+      code: "NOT_FOUND"
     });
   });
 
@@ -72,7 +72,7 @@ describe("createJob", () => {
     );
 
     await expect(createJob(body, params, client)).rejects.toMatchObject({
-      statusCode: 422
+      code: "CONTRACT_TERMINATED"
     });
     expect(jobsRepo.createJob).not.toHaveBeenCalled();
   });
@@ -146,7 +146,7 @@ describe("payJob", () => {
 
   it("answers a contractor with 404, like any job that isn't theirs to pay", async () => {
     await expect(payJob(contractor, { id: JOB_ID })).rejects.toMatchObject({
-      statusCode: 404
+      code: "NOT_FOUND"
     });
     expect(jobsRepo.payJob).not.toHaveBeenCalled();
   });

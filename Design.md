@@ -108,7 +108,7 @@ An append-only record of money moving between two profiles for a given job.
 
 **Authentication**: every endpoint except `/signup`, `/login`, `/health` and `/docs` requires `Authorization: Bearer <jwt>`. The token carries `{ sub: profileId, type }` and expires after 1 hour.
 
-**Status codes**: `400` request fails validation (body, params or query), `401` no or invalid auth token, `403` authenticated but not allowed to perform this action, `404` resource not found (or not visible to the caller), `409` conflict with the current state of the data, `422` well-formed request that targets the wrong kind of resource or a closed contract.
+**Status codes**: `400` request fails validation (body, params or query), `401` no or invalid auth token, `403` authenticated but not allowed to perform this action, `404` resource not found (or not visible to the caller), `409` a valid request that breaks a business rule (the error `code` says which one).
 
 **Error body**: every error response has the same shape:
 
@@ -230,7 +230,7 @@ For validation errors (`400`), `code` is `INVALID_REQUEST` and `details` is a li
     "updatedAt": "ts"
   }
   ```
-- **Errors**: `400` missing/invalid fields, `401` not authenticated, `403` caller is not a client, `404` contractorId does not exist, `422` contractorId does not belong to a contractor profile
+- **Errors**: `400` missing/invalid fields, `401` not authenticated, `403` caller is not a client, `404` contractorId does not exist, `409 INVALID_CONTRACTOR` contractorId does not belong to a contractor profile
 
 ### GET /contracts/:id
 
@@ -286,7 +286,7 @@ For validation errors (`400`), `code` is `INVALID_REQUEST` and `details` is a li
     "updatedAt": "ts"
   }
   ```
-- **Errors**: `400` missing/invalid fields, `401` not authenticated, `403` caller is not a client, `404` contract not found or caller is not its client, `422` contract is terminated
+- **Errors**: `400` missing/invalid fields, `401` not authenticated, `403` caller is not a client, `404` contract not found or caller is not its client, `409 CONTRACT_TERMINATED` contract is terminated
 
 ### GET /jobs?page=&pageSize=
 

@@ -45,7 +45,7 @@ describe("adminBestProfession", () => {
     vi.mocked(repo.isAdmin).mockResolvedValue(null);
 
     await expect(adminBestProfession(user, query)).rejects.toMatchObject({
-      statusCode: 403
+      code: "FORBIDDEN"
     });
     expect(repo.findBestProfession).not.toHaveBeenCalled();
   });
@@ -64,7 +64,7 @@ describe("adminBestClients", () => {
     vi.mocked(repo.isAdmin).mockResolvedValue(null);
 
     await expect(adminBestClients(user, query)).rejects.toMatchObject({
-      statusCode: 403
+      code: "FORBIDDEN"
     });
     expect(repo.findBestClients).not.toHaveBeenCalled();
   });

@@ -60,7 +60,7 @@ describe("contractsCreation", () => {
 
   it("forbids (403) a contractor from creating a contract", async () => {
     await expect(contractsCreation(body, contractorUser)).rejects.toMatchObject(
-      { statusCode: 403 }
+      { code: "FORBIDDEN" }
     );
     expect(contractsRepo.createContract).not.toHaveBeenCalled();
   });
@@ -69,7 +69,7 @@ describe("contractsCreation", () => {
     vi.mocked(authRepo.findProfileById).mockResolvedValue(null);
 
     await expect(contractsCreation(body, client)).rejects.toMatchObject({
-      statusCode: 404
+      code: "NOT_FOUND"
     });
   });
 
@@ -77,7 +77,7 @@ describe("contractsCreation", () => {
     vi.mocked(authRepo.findProfileById).mockResolvedValue(profileOf("client"));
 
     await expect(contractsCreation(body, client)).rejects.toMatchObject({
-      statusCode: 422
+      code: "INVALID_CONTRACTOR"
     });
     expect(contractsRepo.createContract).not.toHaveBeenCalled();
   });
@@ -101,7 +101,7 @@ describe("getContractById", () => {
 
     await expect(
       getContractById(client, { id: CONTRACT_ID })
-    ).rejects.toMatchObject({ statusCode: 404 });
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });
 
@@ -182,7 +182,6 @@ describe("updateContractStatus", () => {
       await expect(
         updateContractStatus(params, { status: to }, client)
       ).rejects.toMatchObject({
-        statusCode: 409,
         code: "INVALID_STATUS_CHANGE"
       });
       expect(contractsRepo.updateStatus).not.toHaveBeenCalled();
@@ -194,7 +193,7 @@ describe("updateContractStatus", () => {
 
     await expect(
       updateContractStatus(params, { status: "inProgress" }, client)
-    ).rejects.toMatchObject({ statusCode: 404 });
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
   it("throws 409 when the status changed between the read and the update", async () => {
@@ -205,6 +204,6 @@ describe("updateContractStatus", () => {
 
     await expect(
       updateContractStatus(params, { status: "inProgress" }, client)
-    ).rejects.toMatchObject({ statusCode: 409, code: "INVALID_STATUS_CHANGE" });
+    ).rejects.toMatchObject({ code: "INVALID_STATUS_CHANGE" });
   });
 });

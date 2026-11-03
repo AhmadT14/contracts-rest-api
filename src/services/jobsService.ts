@@ -26,7 +26,6 @@ import {
 import {
   ConflictError,
   NotFoundError,
-  UnprocessableEntityError,
   UserForbiddenError
 } from "../errors/appErrors.js";
 import { AppDataSource } from "../db/config.js";
@@ -48,7 +47,10 @@ export async function createJob(
   }
 
   if (!["new", "inProgress"].includes(contract.status)) {
-    throw new UnprocessableEntityError("Contract is not open for new jobs");
+    throw new ConflictError(
+      "Contract is not open for new jobs",
+      ERROR_CODES.CONTRACT_TERMINATED
+    );
   }
 
   return await createJobRepository(body, contractId, user);

@@ -8,7 +8,8 @@ import type {
   userSchema
 } from "../../config/schemas.js";
 import { EntityManager, In } from "typeorm";
-import { UnprocessableEntityError } from "../../errors/appErrors.js";
+import { ConflictError } from "../../errors/appErrors.js";
+import { ERROR_CODES } from "../../config/domain/constants.js";
 const getJobRepository = () => AppDataSource.getRepository(Job);
 
 export async function createJob(
@@ -29,7 +30,10 @@ export async function createJob(
       { status: "inProgress" }
     );
     if (result.affected === 0) {
-      throw new UnprocessableEntityError("Contract is not open for new jobs");
+      throw new ConflictError(
+        "Contract is not open for new jobs",
+        ERROR_CODES.CONTRACT_TERMINATED
+      );
     }
     return await manager.save(newJob);
   });

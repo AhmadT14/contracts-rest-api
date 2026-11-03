@@ -237,15 +237,29 @@ Every error has the same shape:
 }
 ```
 
-| Status | When                                                                                                                                                          |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `400`  | Invalid body, params or query (`INVALID_REQUEST`, with details)                                                                                               |
-| `401`  | Missing, invalid or expired token; wrong username or password                                                                                                 |
-| `403`  | Logged in but not allowed (e.g. a contractor creating a contract)                                                                                             |
-| `404`  | Not found, **or not yours**: other users' records look like they don't exist                                                                                  |
-| `409`  | Breaks a business rule: `USERNAME_EXISTS`, `INVALID_STATUS_CHANGE`, `JOB_ALREADY_PAID`, `CONTRACT_NOT_ACTIVE`, `INSUFFICIENT_FUNDS`, `DEPOSIT_LIMIT_EXCEEDED` |
-| `422`  | Wrong kind of record (contract with a non-contractor), or a job on a terminated contract                                                                      |
-| `500`  | A bug; the response only says `Internal Server Error`                                                                                                         |
+| Status | When                                                                         |
+| ------ | ---------------------------------------------------------------------------- |
+| `400`  | Invalid body, params or query (`INVALID_REQUEST`, with details)              |
+| `401`  | Missing, invalid or expired token; wrong username or password                |
+| `403`  | Logged in but not allowed (e.g. a contractor creating a contract)            |
+| `404`  | Not found, **or not yours**: other users' records look like they don't exist |
+| `409`  | The request is valid but breaks a business rule; `code` says which (below)   |
+| `500`  | A bug; the response only says `Internal Server Error`                        |
+
+Business-rule codes (all `409`):
+
+| Code                     | When                                                       |
+| ------------------------ | ---------------------------------------------------------- |
+| `USERNAME_EXISTS`        | Signing up with a username that is taken                   |
+| `INVALID_CONTRACTOR`     | Creating a contract with a profile that isn't a contractor |
+| `INVALID_STATUS_CHANGE`  | A contract status change that isn't allowed                |
+| `CONTRACT_TERMINATED`    | Adding a job to a terminated contract                      |
+| `JOB_ALREADY_PAID`       | Paying a job that is already paid                          |
+| `CONTRACT_NOT_ACTIVE`    | Paying a job whose contract isn't `inProgress`             |
+| `INSUFFICIENT_FUNDS`     | Paying a job that costs more than the client's balance     |
+| `DEPOSIT_LIMIT_EXCEEDED` | Depositing more than 25% of the client's unpaid jobs       |
+
+Services throw errors that carry only a code. The error handler maps each code to its HTTP status in one place (`STATUS_BY_CODE` in `src/errors/formatError.ts`).
 
 ## Testing
 

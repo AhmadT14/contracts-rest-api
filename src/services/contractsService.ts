@@ -24,8 +24,7 @@ import { findProfileById } from "../db/repositories/authRepository.js";
 import {
   UserForbiddenError,
   NotFoundError,
-  ConflictError,
-  UnprocessableEntityError
+  ConflictError
 } from "../errors/appErrors.js";
 
 export async function contractsCreation(
@@ -43,7 +42,10 @@ export async function contractsCreation(
   }
 
   if (contractor.type !== "contractor") {
-    throw new UnprocessableEntityError("Selected Profile Is Not a Contractor");
+    throw new ConflictError(
+      "Selected Profile Is Not a Contractor",
+      ERROR_CODES.INVALID_CONTRACTOR
+    );
   }
 
   const contract: contractsResponseSchema = await createContract({

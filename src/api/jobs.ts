@@ -28,7 +28,7 @@ const jobsRoutes: FastifyPluginCallback = (fastify, _options, done) => {
         params: params,
         response: {
           201: jobResponse,
-          ...errorResponses(400, 401, 403, 404, 422)
+          ...errorResponses(400, 401, 403, 404, 409)
         }
       },
       onRequest: [authenticate]

@@ -69,7 +69,8 @@ describe("contracts", () => {
         payload: { contractorId: otherClient.id, terms: "x" }
       });
 
-      expect(res.statusCode).toBe(422);
+      expect(res.statusCode).toBe(409);
+      expect(errorOf(res).code).toBe("INVALID_CONTRACTOR");
     });
 
     it("returns 404 when the contractor does not exist", async () => {

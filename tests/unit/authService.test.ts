@@ -60,7 +60,9 @@ describe("signUp", () => {
     } as unknown as Error);
     vi.mocked(repo.createProfile).mockRejectedValue(duplicate);
 
-    await expect(signUp(body)).rejects.toMatchObject({ statusCode: 409 });
+    await expect(signUp(body)).rejects.toMatchObject({
+      code: "USERNAME_EXISTS"
+    });
   });
 
   it("rethrows other database errors", async () => {
@@ -98,8 +100,8 @@ describe("logIn", () => {
       password: "wrong-password"
     }).catch((e: unknown) => e);
 
-    expect(unknownUser).toMatchObject({ statusCode: 401 });
-    expect(wrongPassword).toMatchObject({ statusCode: 401 });
+    expect(unknownUser).toMatchObject({ code: "UNAUTHORIZED" });
+    expect(wrongPassword).toMatchObject({ code: "UNAUTHORIZED" });
     expect((unknownUser as Error).message).toBe(
       (wrongPassword as Error).message
     );
@@ -121,6 +123,6 @@ describe("profile", () => {
 
     await expect(
       profile({ sub: stored().id, type: "client" })
-    ).rejects.toMatchObject({ statusCode: 404 });
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });
