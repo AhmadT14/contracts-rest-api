@@ -108,17 +108,17 @@ describe("getContractById", () => {
 describe("getContracts", () => {
   it("passes paging to the repository and returns a page", async () => {
     vi.mocked(contractsRepo.findContractsByStatus).mockResolvedValue({
-      contracts: [contract("inProgress")],
+      contracts: [contract("in_progress")],
       total: 7
     });
 
     const result = await getContracts(
-      { status: "inProgress", page: 2, pageSize: 5 },
+      { status: "in_progress", page: 2, pageSize: 5 },
       client
     );
 
     expect(contractsRepo.findContractsByStatus).toHaveBeenCalledWith(
-      "inProgress",
+      "in_progress",
       CLIENT_ID,
       2,
       5
@@ -126,7 +126,7 @@ describe("getContracts", () => {
     expect(result).toMatchObject({ page: 2, pageSize: 5, total: 7 });
   });
 
-  it("asks only for active (inProgress) contracts when no status is given", async () => {
+  it("asks only for active (in_progress) contracts when no status is given", async () => {
     vi.mocked(contractsRepo.findContractsByStatus).mockResolvedValue({
       contracts: [],
       total: 0
@@ -135,7 +135,7 @@ describe("getContracts", () => {
     await getContracts({ page: 1, pageSize: 20 }, client);
 
     expect(contractsRepo.findContractsByStatus).toHaveBeenCalledWith(
-      "inProgress",
+      "in_progress",
       CLIENT_ID,
       1,
       20
@@ -147,9 +147,9 @@ describe("updateContractStatus", () => {
   const params = { id: CONTRACT_ID };
 
   it.each([
-    ["new", "inProgress"],
+    ["new", "in_progress"],
     ["new", "terminated"],
-    ["inProgress", "terminated"]
+    ["in_progress", "terminated"]
   ] as const)("allows %s -> %s", async (from, to) => {
     vi.mocked(contractsRepo.findContractById).mockResolvedValue(contract(from));
     vi.mocked(contractsRepo.updateStatus).mockResolvedValue(updated(1));
@@ -167,10 +167,10 @@ describe("updateContractStatus", () => {
 
   it.each([
     ["new", "new"],
-    ["inProgress", "new"],
-    ["inProgress", "inProgress"],
+    ["in_progress", "new"],
+    ["in_progress", "in_progress"],
     ["terminated", "new"],
-    ["terminated", "inProgress"],
+    ["terminated", "in_progress"],
     ["terminated", "terminated"]
   ] as const)(
     "rejects %s -> %s with INVALID_STATUS_CHANGE",
@@ -192,7 +192,7 @@ describe("updateContractStatus", () => {
     vi.mocked(contractsRepo.findContractById).mockResolvedValue(null);
 
     await expect(
-      updateContractStatus(params, { status: "inProgress" }, client)
+      updateContractStatus(params, { status: "in_progress" }, client)
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
@@ -203,7 +203,7 @@ describe("updateContractStatus", () => {
     vi.mocked(contractsRepo.updateStatus).mockResolvedValue(updated(0));
 
     await expect(
-      updateContractStatus(params, { status: "inProgress" }, client)
+      updateContractStatus(params, { status: "in_progress" }, client)
     ).rejects.toMatchObject({ code: "INVALID_STATUS_CHANGE" });
   });
 });

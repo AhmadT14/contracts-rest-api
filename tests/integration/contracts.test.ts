@@ -149,10 +149,10 @@ describe("contracts", () => {
   });
 
   describe("GET /contracts", () => {
-    it("returns only active (inProgress) contracts by default", async () => {
+    it("returns only active (in_progress) contracts by default", async () => {
       const client = await createClient();
       const contractor = await createContractor();
-      const active = await createContract(client, contractor, "inProgress");
+      const active = await createContract(client, contractor, "in_progress");
       await createContract(client, contractor, "new");
       await createContract(client, contractor, "terminated");
 
@@ -171,7 +171,7 @@ describe("contracts", () => {
     it("filters by ?status=", async () => {
       const client = await createClient();
       const contractor = await createContractor();
-      await createContract(client, contractor, "inProgress");
+      await createContract(client, contractor, "in_progress");
       const terminated = await createContract(client, contractor, "terminated");
 
       const res = await app.inject({
@@ -283,9 +283,9 @@ describe("contracts", () => {
     };
 
     it.each([
-      ["new", "inProgress"],
+      ["new", "in_progress"],
       ["new", "terminated"],
-      ["inProgress", "terminated"]
+      ["in_progress", "terminated"]
     ] as const)("allows %s -> %s", async (from, to) => {
       const contract = await createContract(
         await createClient(),
@@ -306,18 +306,18 @@ describe("contracts", () => {
         "new"
       );
 
-      const res = await patchStatus(contract, false, "inProgress");
+      const res = await patchStatus(contract, false, "in_progress");
 
       expect(res.statusCode).toBe(200);
-      expect((await getContract(contract)).status).toBe("inProgress");
+      expect((await getContract(contract)).status).toBe("in_progress");
     });
 
     it.each([
       ["new", "new"],
-      ["inProgress", "new"],
-      ["inProgress", "inProgress"],
+      ["in_progress", "new"],
+      ["in_progress", "in_progress"],
       ["terminated", "new"],
-      ["terminated", "inProgress"],
+      ["terminated", "in_progress"],
       ["terminated", "terminated"]
     ] as const)(
       "rejects %s -> %s with 409 INVALID_STATUS_CHANGE",
@@ -348,7 +348,7 @@ describe("contracts", () => {
         method: "PATCH",
         url: `/contracts/${contract.id}/status`,
         headers: authHeader(app, stranger),
-        payload: { status: "inProgress" }
+        payload: { status: "in_progress" }
       });
 
       expect(res.statusCode).toBe(404);

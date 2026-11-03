@@ -77,7 +77,7 @@ describe("POST /balances/deposit/:userId", () => {
   it("ignores paid jobs and jobs on non-active contracts for the limit", async () => {
     const client = await createClient();
     const contractor = await createContractor();
-    const active = await createContract(client, contractor, "inProgress");
+    const active = await createContract(client, contractor, "in_progress");
     await createJob(active, 40);
     await createJob(active, 1000, { paymentDate: new Date() });
     await createJob(await createContract(client, contractor, "new"), 1000);

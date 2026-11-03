@@ -107,13 +107,13 @@ curl -X POST localhost:3000/contracts \
 # One contract you are on
 curl localhost:3000/contracts/<contract-uuid> -H "Authorization: Bearer $TOKEN"
 
-# Your contracts (default: active only; status = new | inProgress | terminated)
+# Your contracts (default: active only; status = new | in_progress | terminated)
 curl "localhost:3000/contracts?status=new&page=1&pageSize=20" -H "Authorization: Bearer $TOKEN"
 
 # Change a contract's status
 curl -X PATCH localhost:3000/contracts/<contract-uuid>/status \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"status":"inProgress"}'
+  -d '{"status":"in_progress"}'
 ```
 
 ### Jobs
@@ -255,7 +255,7 @@ Business-rule codes (all `409`):
 | `INVALID_STATUS_CHANGE`  | A contract status change that isn't allowed                |
 | `CONTRACT_TERMINATED`    | Adding a job to a terminated contract                      |
 | `JOB_ALREADY_PAID`       | Paying a job that is already paid                          |
-| `CONTRACT_NOT_ACTIVE`    | Paying a job whose contract isn't `inProgress`             |
+| `CONTRACT_NOT_ACTIVE`    | Paying a job whose contract isn't `in_progress`            |
 | `INSUFFICIENT_FUNDS`     | Paying a job that costs more than the client's balance     |
 | `DEPOSIT_LIMIT_EXCEEDED` | Depositing more than 25% of the client's unpaid jobs       |
 

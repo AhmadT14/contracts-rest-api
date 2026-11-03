@@ -182,10 +182,10 @@ describe("jobs", () => {
   });
 
   describe("GET /jobs/unpaid", () => {
-    it("returns only unpaid jobs on active (inProgress) contracts", async () => {
+    it("returns only unpaid jobs on active (in_progress) contracts", async () => {
       const client = await createClient();
       const contractor = await createContractor();
-      const active = await createContract(client, contractor, "inProgress");
+      const active = await createContract(client, contractor, "in_progress");
       const fresh = await createContract(client, contractor, "new");
       const ended = await createContract(client, contractor, "terminated");
       const wanted = await createJob(active, 10);

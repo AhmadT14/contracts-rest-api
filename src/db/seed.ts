@@ -40,13 +40,13 @@ const contracts = [
   {
     client: 0,
     contractor: 0,
-    status: "inProgress",
+    status: "in_progress",
     terms: "Build the company website"
   },
   {
     client: 1,
     contractor: 1,
-    status: "inProgress",
+    status: "in_progress",
     terms: "Design a brand identity"
   },
   {

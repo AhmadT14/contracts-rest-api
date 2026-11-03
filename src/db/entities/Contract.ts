@@ -22,10 +22,10 @@ export class Contract {
 
   @Column({
     type: "enum",
-    enum: ["new", "inProgress", "terminated"],
+    enum: ["new", "in_progress", "terminated"],
     default: "new"
   })
-  status!: "new" | "inProgress" | "terminated";
+  status!: "new" | "in_progress" | "terminated";
 
   @Column()
   clientId!: string;

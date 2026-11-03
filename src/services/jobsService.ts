@@ -46,7 +46,7 @@ export async function createJob(
     throw new NotFoundError("Contract not found");
   }
 
-  if (!["new", "inProgress"].includes(contract.status)) {
+  if (!["new", "in_progress"].includes(contract.status)) {
     throw new ConflictError(
       "Contract is not open for new jobs",
       ERROR_CODES.CONTRACT_TERMINATED

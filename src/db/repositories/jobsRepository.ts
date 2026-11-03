@@ -26,8 +26,12 @@ export async function createJob(
     await manager.save(newJob);
     const result = await manager.update(
       Contract,
-      { id: contractId, status: In(["new", "inProgress"]), clientId: user.sub },
-      { status: "inProgress" }
+      {
+        id: contractId,
+        status: In(["new", "in_progress"]),
+        clientId: user.sub
+      },
+      { status: "in_progress" }
     );
     if (result.affected === 0) {
       throw new ConflictError(

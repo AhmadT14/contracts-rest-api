@@ -37,7 +37,7 @@ describe("createJob", () => {
   const body = { description: "Logo", price: 10 };
   const params = { id: CONTRACT_ID };
 
-  it.each(["new", "inProgress"] as const)(
+  it.each(["new", "in_progress"] as const)(
     "creates a job on a %s contract",
     async (status) => {
       vi.mocked(contractsRepo.findContractById).mockResolvedValue(
@@ -102,10 +102,10 @@ describe("getJobs", () => {
 });
 
 describe("getUnpaidJobs", () => {
-  it("only looks at active (inProgress) contracts", async () => {
+  it("only looks at active (in_progress) contracts", async () => {
     vi.mocked(contractsRepo.findUserContracts).mockResolvedValue([
       contract("new-one", "new"),
-      contract("active", "inProgress"),
+      contract("active", "in_progress"),
       contract("ended", "terminated")
     ]);
     vi.mocked(jobsRepo.findUnpaidJobs).mockResolvedValue({

@@ -45,7 +45,7 @@ describe("POST /jobs/:id/pay", () => {
   async function setup(
     clientBalance: number,
     price: number,
-    status: Contract["status"] = "inProgress"
+    status: Contract["status"] = "in_progress"
   ) {
     const client = await createClient({ balance: clientBalance });
     const contractor = await createContractor({ balance: 10 });

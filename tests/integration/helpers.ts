@@ -49,7 +49,7 @@ export const createContractor = (overrides: ProfileOverrides = {}) =>
 export async function createContract(
   client: Profile,
   contractor: Profile,
-  status: Contract["status"] = "inProgress"
+  status: Contract["status"] = "in_progress"
 ): Promise<Contract> {
   return AppDataSource.getRepository(Contract).save({
     terms: "Some terms",

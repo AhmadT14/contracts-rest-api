@@ -37,7 +37,7 @@ A contract links one client to one contractor.
 | ------------ | --------------------------------------- | ----------------------------------------- |
 | id           | UUID                                    | Primary Key, default `uuid_generate_v4()` |
 | terms        | TEXT                                    | NOT NULL                                  |
-| status       | ENUM('new', 'inProgress', 'terminated') | NOT NULL, DEFAULT 'new'                   |
+| status       | ENUM('new', 'in_progress', 'terminated') | NOT NULL, DEFAULT 'new'                   |
 | clientId     | UUID                                    | NOT NULL, Foreign Key -> PROFILE(id)      |
 | contractorId | UUID                                    | NOT NULL, Foreign Key -> PROFILE(id)      |
 | createdAt    | TIMESTAMP                               | NOT NULL, DEFAULT now()                   |
@@ -49,7 +49,7 @@ A contract links one client to one contractor.
 - Foreign Key: `clientId` -> `PROFILE(id)`
 - Foreign Key: `contractorId` -> `PROFILE(id)`
 
-A contract is **active** when its status is `inProgress`.
+A contract is **active** when its status is `in_progress`.
 
 ### 1.3 JOB (`job`)
 
@@ -243,7 +243,7 @@ For validation errors (`400`), `code` is `INVALID_REQUEST` and `details` is a li
 ### GET /contracts?status=&page=&pageSize=
 
 - **Who**: the logged-in client or contractor
-- **What**: lists the caller's own contracts with the given `status`; when `status` is omitted, only active (`inProgress`) contracts are returned; paginated
+- **What**: lists the caller's own contracts with the given `status`; when `status` is omitted, only active (`in_progress`) contracts are returned; paginated
 - **Request body**: none
 - **Response** `200`: a page of contract objects
   ```json
@@ -254,21 +254,21 @@ For validation errors (`400`), `code` is `INVALID_REQUEST` and `details` is a li
 ### PATCH /contracts/:id/status
 
 - **Who**: the client or contractor on that contract
-- **What**: changes a contract's status. Allowed transitions: `new -> inProgress`, `new -> terminated`, `inProgress -> terminated`
+- **What**: changes a contract's status. Allowed transitions: `new -> in_progress`, `new -> terminated`, `in_progress -> terminated`
 - **Request body**:
   ```json
-  { "status": "inProgress" }
+  { "status": "in_progress" }
   ```
 - **Response** `200`:
   ```json
-  { "status": "inProgress" }
+  { "status": "in_progress" }
   ```
 - **Errors**: `400` invalid status value or `:id`, `401` not authenticated, `404` contract not found or caller is not a party, `409 INVALID_STATUS_CHANGE` transition not allowed, or the status changed concurrently
 
 ### POST /contracts/:id/jobs
 
 - **Who**: the contract's client
-- **What**: adds a job to a contract that is `new` or `inProgress`. Adding a job to a `new` contract moves it to `inProgress`
+- **What**: adds a job to a contract that is `new` or `in_progress`. Adding a job to a `new` contract moves it to `in_progress`
 - **Request body**:
   ```json
   { "description": "string", "price": "number (> 0, max 999999.99, 2 decimals)" }
@@ -302,7 +302,7 @@ For validation errors (`400`), `code` is `INVALID_REQUEST` and `details` is a li
 ### GET /jobs/unpaid?page=&pageSize=
 
 - **Who**: the logged-in client or contractor
-- **What**: the caller's unpaid jobs, restricted to jobs on active (`inProgress`) contracts; paginated
+- **What**: the caller's unpaid jobs, restricted to jobs on active (`in_progress`) contracts; paginated
 - **Request body**: none
 - **Response** `200`: a page of job objects (same shape as `GET /jobs`)
 - **Errors**: `400` invalid pagination query parameter, `401` not authenticated
@@ -321,7 +321,7 @@ For validation errors (`400`), `code` is `INVALID_REQUEST` and `details` is a li
     "payerBalance": "number"
   }
   ```
-- **Errors**: `400` `:id` is not a UUID, `401` not authenticated, `404` job not found or caller is not the contract's client, `409 JOB_ALREADY_PAID` job already paid, `409 CONTRACT_NOT_ACTIVE` contract is not `inProgress`, `409 INSUFFICIENT_FUNDS` client balance is lower than the job price
+- **Errors**: `400` `:id` is not a UUID, `401` not authenticated, `404` job not found or caller is not the contract's client, `409 JOB_ALREADY_PAID` job already paid, `409 CONTRACT_NOT_ACTIVE` contract is not `in_progress`, `409 INSUFFICIENT_FUNDS` client balance is lower than the job price
 
 ### POST /balances/deposit/:id
 
@@ -336,6 +336,13 @@ For validation errors (`400`), `code` is `INVALID_REQUEST` and `details` is a li
   { "userId": "uuid", "newBalance": "number" }
   ```
 - **Errors**: `400` missing/invalid amount or `:id`, `401` not authenticated, `403` caller is not a client, `404` `:id` does not match the caller, `409 DEPOSIT_LIMIT_EXCEEDED` amount is more than the deposit limit
+
+**Is the 25% rule the right business rule?** I implemented it as the spec says, but I don't think it's right, for two reasons.
+
+1. **It blocks the wrong clients.** With no unpaid jobs the limit is 0, so a new client can't put money in before hiring anyone. Paying a job only happens after the job exists, so the client has to wait for work to be added before they can even start funding it. A client who wants to pre-pay for the next month's work is turned away, even though that's exactly the kind of client the platform wants.
+2. **It doesn't actually limit anything.** The limit is checked per deposit, against the unpaid total, and a deposit doesn't change the unpaid total. A client with 400 of unpaid jobs can deposit 100, then 100 again, as often as they like. So it slows honest clients down without stopping anyone from building up a large balance.
+
+If the goal is to stop the platform holding money with no work behind it, I would cap the **balance**, not each deposit: `balance + deposit ≤ unpaid total`. That lets a client fund all the work they owe in one step, keeps the money tied to real jobs, and closes the repeated-deposit loophole.
 
 ### GET /admin/best-profession?start=&end=
 

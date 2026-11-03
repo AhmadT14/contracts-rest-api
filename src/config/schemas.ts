@@ -170,14 +170,14 @@ export const errorResponses = <const C extends readonly number[]>(
     [...codes, 500].map((code) => [code, errorResponse])
   ) as Record<C[number] | 500, typeof errorResponse>;
 
-export const activeStatus = "inProgress" satisfies ContractStatus;
+export const activeStatus = "in_progress" satisfies ContractStatus;
 
 export const allowedTransitions: Record<
   ContractStatus,
   readonly ContractStatus[]
 > = {
-  new: ["inProgress", "terminated"],
-  inProgress: ["terminated"],
+  new: ["in_progress", "terminated"],
+  in_progress: ["terminated"],
   terminated: []
 };
 
