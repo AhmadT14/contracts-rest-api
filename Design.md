@@ -386,7 +386,9 @@ Contracts_REST_API/
       balance.ts               /balances/deposit/:id
       admin.ts                 /admin/best-profession, /admin/best-clients
     config/
-      configSchema.ts          environment variable validation (Zod)
+      configSchema.ts          app environment: database env + PORT, JWT_SECRET
+      databaseEnv.ts           DATABASE_URL only, so migrations and the seed need nothing else
+      parseEnv.ts              validates process.env, one line per bad variable, then exits
       schemas.ts               request/response Zod schemas, shared types and constants
     db/
       config.ts                TypeORM data source
