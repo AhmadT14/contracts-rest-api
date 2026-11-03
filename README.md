@@ -4,6 +4,36 @@ A REST API for a small freelance platform: clients sign contracts with contracto
 
 The design (schema, every endpoint, layers, how money is stored) is in [Design.md](Design.md).
 
+## Quick start
+
+You need Node.js (current LTS) and Docker.
+
+```bash
+cp .env.example .env    # the defaults work as they are for local development
+docker compose up -d db # Postgres on localhost:5432, data kept in a named volume
+npm ci
+npm run migrate         # create the tables and indexes
+npm run seed            # sample data and the admin user (safe to rerun)
+npm run dev             # API on http://localhost:3000, Swagger UI at /docs
+```
+
+Check it's up with `curl localhost:3000/health`, then log in with one of the seeded accounts. They all use the password `password123`:
+
+| User name                   | Role                                        |
+| --------------------------- | ------------------------------------------- |
+| `admin`                     | Admin (can call `/admin/*`)                 |
+| `client1`–`client3`         | Clients with contracts, jobs and a balance  |
+| `contractor1`–`contractor3` | Contractors: Developer, Designer and Writer |
+
+**Or run everything in Docker.** The `backend` service runs `migrate`, `seed` and `dev`, in that order, each time it starts:
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+Use one way or the other: both serve the API on port 3000, so stop `backend` (`docker compose stop backend`) before running `npm run dev` on your machine.
+
 ### Environment variables
 
 | Variable                                           | Example                                               | Used for                      |
@@ -131,6 +161,15 @@ curl "localhost:3000/admin/best-clients?start=2026-01-01&end=2026-01-31&limit=3"
   -H "Authorization: Bearer $ADMIN_TOKEN"
 ```
 
+Both queries count only `completed` payments in the date range.
+
+**Ties:**
+
+- `best-profession`: if two professions earned the same amount, they are sorted alphabetically and the first one is returned.
+- `best-clients`: clients who paid the same amount are ordered by profile `id` ascending, so the result (and what `limit` cuts off) is the same every time.
+
+Clients are grouped by `id`, not by name, so two clients with the same name show up as two rows.
+
 ### Indexes
 
 The `AddIndexes` migration adds:
@@ -142,42 +181,46 @@ The `AddIndexes` migration adds:
 | `contracts ("clientId")`, `contracts ("contractorId")` | Finding a user's contracts                  |
 | `job ("contractId")`                                   | Listing a contract's jobs                   |
 
-With only the seed's 14 payments, Postgres reads the whole table no matter what, because that's cheaper than using an index. To get a meaningful plan, first copy the seeded payments into roughly 200,000 rows spread over two years (only do this on a throwaway database):
+**EXPLAIN ANALYZE.** The admin queries filter completed payments by date, so that's the part to check. The seed's 14 payments are too few: Postgres reads the whole table either way. On a throwaway database, copy them into about 210,000 rows first:
 
 ```sql
 INSERT INTO payments ("payerId", "receiverId", "jobId", payment, status, "createdAt")
-SELECT p."payerId", p."receiverId", p."jobId", p.payment,
+SELECT "payerId", "receiverId", "jobId", payment,
        CASE WHEN random() < 0.8 THEN 'completed' ELSE 'failed' END::payments_status_enum,
        timestamp '2025-01-01' + random() * interval '730 days'
-FROM payments p, generate_series(1, 15000);
+FROM payments, generate_series(1, 15000);
 ANALYZE payments;
 ```
 
-Then run this before and after `npm run migrate` adds the indexes:
+Then run this query without the indexes (`npx typeorm migration:revert -d ./dist/db/config.js`) and again with them (`npm run migrate`):
 
 ```sql
 EXPLAIN ANALYZE
-SELECT c.profession, SUM(p.payment) AS earned
-FROM payments p
-JOIN profile c ON c.id = p."receiverId"
-WHERE p.status = 'completed'
-  AND p."createdAt" >= '2026-01-01' AND p."createdAt" < '2026-02-01'
-  AND c.type = 'contractor'
-GROUP BY c.profession
-ORDER BY earned DESC, c.profession ASC
-LIMIT 1;
+SELECT SUM(payment) FROM payments
+WHERE status = 'completed'
+  AND "createdAt" >= '2026-01-01' AND "createdAt" < '2026-02-01';
 ```
 
-**Before the indexes:**
+**Before (17.2 ms):** Postgres reads every row and throws away the ones outside January.
 
 ```text
-TODO: paste EXPLAIN ANALYZE output
+Finalize Aggregate  (actual time=13.730..17.090 rows=1.00 loops=1)
+  ->  Gather
+        ->  Partial Aggregate
+              ->  Parallel Seq Scan on payments  (actual time=0.015..10.848 rows=3627.50 loops=2)
+                    Filter: (("createdAt" >= '2026-01-01') AND ("createdAt" < '2026-02-01') AND (status = 'completed'))
+                    Rows Removed by Filter: 101380
+Execution Time: 17.161 ms
 ```
 
-**After the indexes:**
+**After (6.1 ms):** the index finds the 7,255 matching rows directly. Nothing is filtered out.
 
 ```text
-TODO: paste EXPLAIN ANALYZE output
+Aggregate  (actual time=6.047..6.048 rows=1.00 loops=1)
+  ->  Bitmap Heap Scan on payments  (actual time=1.346..5.075 rows=7255.00 loops=1)
+        ->  Bitmap Index Scan on "IDX_payments_completed_createdAt"  (actual time=0.901..0.902 rows=7255.00 loops=1)
+              Index Cond: (("createdAt" >= '2026-01-01') AND ("createdAt" < '2026-02-01'))
+Execution Time: 6.128 ms
 ```
 
 ### Errors

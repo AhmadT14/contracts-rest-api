@@ -8,7 +8,7 @@
     "prettier:write": "prettier . --write",
     "build": "npx tsc -p tsconfig.build.json",
     "typecheck": "npx tsc --noEmit",
-    "test": "npx vitest run --passWithNoTests",
+    "test": "npx vitest run",
     "test:unit": "npx vitest run --project unit",
     "test:integration": "npx vitest run --project integration",
     "test:coverage": "npx vitest run --coverage",
