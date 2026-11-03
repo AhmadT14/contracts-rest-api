@@ -22,13 +22,11 @@ services:
       dockerfile: Dockerfile
     ports:
       - "${PORT}:3000"
-    volumes:
-      - ./src:/app/src
     environment:
       PORT: 3000
       DATABASE_URL: postgresql://${DB_USERNAME}:${DB_PASSWORD}@db:5432/${DB_NAME}
       JWT_SECRET: ${JWT_SECRET}
-    command: sh -c "npm run migrate && npm run seed && npm run dev"
+    command: sh -c "npx typeorm migration:run -d dist/db/config.js && node dist/db/seed.js && exec node dist/app.js"
     depends_on:
       db:
         condition: service_healthy

@@ -25,7 +25,7 @@ Check it's up with `curl localhost:3000/health`, then log in with one of the see
 | `client1`–`client3`         | Clients with contracts, jobs and a balance  |
 | `contractor1`–`contractor3` | Contractors: Developer, Designer and Writer |
 
-**Or run everything in Docker.** The `backend` service runs `migrate`, `seed` and `dev`, in that order, each time it starts:
+**Or run everything in Docker.** The `backend` service runs `migrate` and `seed`, then starts the server, each time it starts. `docker compose stop` shuts it down cleanly: in-flight requests finish and the database pool closes.
 
 ```bash
 cp .env.example .env
