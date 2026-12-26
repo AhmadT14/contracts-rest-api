@@ -1,8 +1,44 @@
 # Contracts REST API
 
-A REST API for a small freelance platform: clients sign contracts with contractors, contractors do jobs, and clients pay for them. Built with Node.js, TypeScript, Fastify, PostgreSQL, TypeORM and Zod.
+![CI](https://github.com/AhmadT14/contracts-rest-api/actions/workflows/ci.yml/badge.svg)
 
-The design (schema, every endpoint, layers, how money is stored) is in [Design.md](Design.md).
+A REST API for a small freelance platform: clients sign contracts with contractors, contractors do jobs on those contracts, and clients pay for the jobs from their balance. Built with Node.js, TypeScript, Fastify, PostgreSQL, TypeORM and Zod.
+
+The full design (every table and column, each endpoint's request and response, and how money is stored) is in [Design.md](Design.md).
+
+## How it works
+
+```mermaid
+flowchart LR
+    C["HTTP client"] -->|JSON| R["Routes<br/>schemas + auth"]
+    R --> S["Services<br/>business rules"]
+    S --> Repo["Repositories<br/>queries"]
+    Repo --> DB[("PostgreSQL")]
+    S -.->|errors| E["Error handler<br/>one JSON format"]
+    E --> C
+```
+
+| Layer            | Responsible for                                                 | Never does                        |
+| ---------------- | --------------------------------------------------------------- | --------------------------------- |
+| **Routes**       | Validate input, check authentication, call a service, send JSON | Business rules, SQL               |
+| **Services**     | Business rules and transactions                                 | Know about requests or HTTP codes |
+| **Repositories** | Read and write the database                                     | Business rules                    |
+
+Because services don't depend on HTTP, every business rule can be unit tested without starting the server.
+
+## Features
+
+- **Accounts**: sign up as a client or contractor, log in with a JWT, passwords hashed with argon2.
+- **Contracts and jobs**: clients create contracts with contractors and add jobs; a contract's status only moves forward.
+- **Ownership checks in SQL**: users only ever see their own contracts and jobs; anything else returns `404`.
+- **Safe payments**: paying a job moves money between two balances in one transaction with row locks, so a failure halfway or two simultaneous requests can never create, lose or double-count money.
+- **Deposits with a limit**: a client can deposit at most 25% of what they owe on active contracts.
+- **Analytics**: the best-earning profession and the best-paying clients in a date range, each computed with one SQL query.
+- **One error format** for every endpoint, and **Swagger UI** generated from the same Zod schemas the routes use.
+
+## Tech stack
+
+TypeScript · Node.js · Fastify · PostgreSQL · TypeORM · Zod · JWT · argon2 · Swagger · Vitest · ESLint · Prettier · Docker Compose · GitHub Actions
 
 ## Quick start
 
@@ -34,7 +70,8 @@ docker compose up -d --build
 
 Use one way or the other: both serve the API on port 3000, so stop `backend` (`docker compose stop backend`) before running `npm run dev` on your machine.
 
-### Environment variables
+<details>
+<summary>Environment variables</summary>
 
 | Variable                                           | Example                                               | Used for                      |
 | -------------------------------------------------- | ----------------------------------------------------- | ----------------------------- |
@@ -45,7 +82,10 @@ Use one way or the other: both serve the API on port 3000, so stop `backend` (`d
 
 `DATABASE_URL`, `JWT_SECRET` (at least 32 characters) and `PORT` are validated with Zod at startup. If any is missing or invalid, the app prints one line per variable (for example `PORT is required`) and exits with code 1.
 
-### Scripts
+</details>
+
+<details>
+<summary>Scripts</summary>
 
 | Script                     | What it does                                        |
 | -------------------------- | --------------------------------------------------- |
@@ -60,6 +100,87 @@ Use one way or the other: both serve the API on port 3000, so stop `backend` (`d
 | `npm run test:integration` | Integration tests only                              |
 | `npm run test:coverage`    | Tests with coverage (80% minimum on `src/services`) |
 
+</details>
+
+## Business rules
+
+### Accounts
+
+- A taken username returns `409 USERNAME_EXISTS`.
+- A wrong username and a wrong password return the **same** `401`, so nobody can find out which usernames exist.
+- No response ever includes the password hash; response schemas strip it.
+- New profiles start with a balance of 0. Usernames are 3–30 characters and passwords at least 8.
+- A missing, expired or wrongly signed token returns `401`.
+
+### Ownership
+
+Being logged in isn't enough: every query also checks that the record **belongs to the caller**, inside the SQL itself (`WHERE id = :id AND (client_id = :me OR contractor_id = :me)`). A record that exists but belongs to someone else returns **`404`**, not `403`, so the API never confirms that it exists.
+
+- Only clients create contracts, and only with a contractor (`409 INVALID_CONTRACTOR` otherwise).
+- Only the contract's client adds jobs, and not to a terminated contract (`409 CONTRACT_TERMINATED`).
+
+### Contract status
+
+A contract is **active** only while it is `in_progress`. Status only moves forward; anything else returns `409 INVALID_STATUS_CHANGE`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> new
+    new --> in_progress
+    new --> terminated
+    in_progress --> terminated
+    terminated --> [*]
+```
+
+### Paying a job
+
+Paying changes three rows: the client's balance, the contractor's balance and the job. They change together in **one transaction**, or not at all. The job and the client are locked first (`SELECT … FOR UPDATE`), so two simultaneous payments for the same job can't both succeed.
+
+```mermaid
+sequenceDiagram
+    participant API
+    participant DB as PostgreSQL
+    API->>DB: BEGIN
+    API->>DB: lock the job and the client (SELECT … FOR UPDATE)
+    API->>API: check the rules
+    API->>DB: client.balance -= price
+    API->>DB: contractor.balance += price
+    API->>DB: mark the job paid
+    API->>DB: COMMIT (or ROLLBACK on any error)
+```
+
+| Situation                                                 | Result                         |
+| --------------------------------------------------------- | ------------------------------ |
+| Job not found, or the caller isn't this contract's client | `404`                          |
+| Job already paid                                          | `409 JOB_ALREADY_PAID`         |
+| Contract isn't `in_progress`                              | `409 CONTRACT_NOT_ACTIVE`      |
+| Client balance is lower than the job price                | `409 INSUFFICIENT_FUNDS`       |
+| Balance exactly equal to the price                        | Allowed; the balance becomes 0 |
+
+Money is never handled as a floating-point `number`: amounts are stored as `NUMERIC`, arithmetic happens in SQL, and comparisons in JavaScript use integer cents. Money only moves, so the sum of all balances never changes.
+
+### Deposits
+
+- Only a **client** can deposit, and only into their **own** balance; any other user id returns `404`.
+- The amount must be greater than 0, with at most 2 decimal places.
+- **The 25% rule:** a deposit can't exceed 25% of the total price of the client's unpaid jobs on active contracts, measured at the moment of the deposit (`409 DEPOSIT_LIMIT_EXCEEDED`).
+
+For example, unpaid jobs worth 200 + 150 + 50 = 400 give a limit of 100: a deposit of 100 is allowed, 100.01 isn't. A client with no unpaid jobs has a limit of 0.
+
+### Analytics
+
+- Both reports count only **completed payments** inside the date range, and both dates are **inclusive**. `start` after `end` returns `400`.
+- Each result comes from **one SQL query** (`JOIN`, `GROUP BY`, `SUM`, `ORDER BY … LIMIT`), never a loop in JavaScript.
+- An empty range returns `{ "profession": null, "earned": 0 }` and `[]`.
+- `/admin/*` needs an admin; the admin flag can't be set through `/signup`. Anyone else gets `403`.
+
+**Ties:**
+
+- `best-profession`: if two professions earned the same amount, they are sorted alphabetically and the first one is returned.
+- `best-clients`: clients who paid the same amount are ordered by profile `id` ascending, so the result (and what `limit` cuts off) is the same every time.
+
+Clients are grouped by `id`, not by name, so two clients with the same name show up as two rows.
+
 ## Endpoints
 
 All examples assume the server runs on `localhost:3000`. Every endpoint except `/signup`, `/login`, `/health` and `/docs` needs a token:
@@ -72,14 +193,18 @@ TOKEN=$(curl -s -X POST localhost:3000/login \
 
 Tokens expire after 1 hour. List endpoints accept `?page=1&pageSize=20` (max 100) and return `{ "items": [], "page": 1, "pageSize": 20, "total": 0 }`.
 
-### Health
+<details>
+<summary>Health</summary>
 
 ```bash
 curl localhost:3000/health
 # 200 {"status":"ok"}, or 503 {"status":"unavailable"} when the database is down
 ```
 
-### Auth and profile
+</details>
+
+<details>
+<summary>Auth and profile</summary>
 
 ```bash
 # Sign up a client (or "type":"contractor" with a "profession")
@@ -96,7 +221,10 @@ curl -X POST localhost:3000/login \
 curl localhost:3000/profile -H "Authorization: Bearer $TOKEN"
 ```
 
-### Contracts
+</details>
+
+<details>
+<summary>Contracts</summary>
 
 ```bash
 # Create a contract with a contractor (clients only)
@@ -116,7 +244,10 @@ curl -X PATCH localhost:3000/contracts/<contract-uuid>/status \
   -d '{"status":"in_progress"}'
 ```
 
-### Jobs
+</details>
+
+<details>
+<summary>Jobs</summary>
 
 ```bash
 # Add a job to a contract (the contract's client only)
@@ -134,7 +265,10 @@ curl localhost:3000/jobs/unpaid -H "Authorization: Bearer $TOKEN"
 curl -X POST localhost:3000/jobs/<job-uuid>/pay -H "Authorization: Bearer $TOKEN"
 ```
 
-### Balance
+</details>
+
+<details>
+<summary>Balance</summary>
 
 ```bash
 # Deposit into your own balance (clients only; <your-uuid> must be you)
@@ -143,7 +277,10 @@ curl -X POST localhost:3000/balances/deposit/<your-uuid> \
   -d '{"amount":25}'
 ```
 
-### Admin
+</details>
+
+<details>
+<summary>Admin</summary>
 
 `isAdmin` can't be set through `/signup`. `npm run seed` creates the only admin, `admin` / `password123`. It also creates `client1`–`client3` and `contractor1`–`contractor3` with the same password, plus contracts, jobs and payments (several in January 2026). If the `admin` user already exists, the seed does nothing.
 
@@ -163,14 +300,9 @@ curl "localhost:3000/admin/best-clients?start=2026-01-01&end=2026-01-31&limit=3"
 
 Both queries count only `completed` payments in the date range. Days are UTC days: `end=2026-01-31` counts payments up to `2026-02-01T00:00:00Z`, whatever timezone the server runs in.
 
-**Ties:**
+</details>
 
-- `best-profession`: if two professions earned the same amount, they are sorted alphabetically and the first one is returned.
-- `best-clients`: clients who paid the same amount are ordered by profile `id` ascending, so the result (and what `limit` cuts off) is the same every time.
-
-Clients are grouped by `id`, not by name, so two clients with the same name show up as two rows.
-
-### Indexes
+## Indexes
 
 The `AddIndexes` migration adds:
 
@@ -181,7 +313,10 @@ The `AddIndexes` migration adds:
 | `contracts ("clientId")`, `contracts ("contractorId")` | Finding a user's contracts                  |
 | `job ("contractId")`                                   | Listing a contract's jobs                   |
 
-**EXPLAIN ANALYZE.** The admin queries filter completed payments by date, so that's the part to check. The seed's 14 payments are too few: Postgres reads the whole table either way. On a throwaway database, copy them into about 210,000 rows first:
+<details>
+<summary>EXPLAIN ANALYZE before and after the date index</summary>
+
+The admin queries filter completed payments by date, so that's the part to check. The seed's 14 payments are too few: Postgres reads the whole table either way. On a throwaway database, copy them into about 210,000 rows first:
 
 ```sql
 INSERT INTO payments ("payerId", "receiverId", "jobId", amount, status, "createdAt")
@@ -223,7 +358,9 @@ Aggregate  (actual time=6.047..6.048 rows=1.00 loops=1)
 Execution Time: 6.128 ms
 ```
 
-### Errors
+</details>
+
+## Errors
 
 Every error has the same shape:
 
@@ -264,3 +401,25 @@ Services throw errors that carry only a code. The error handler maps each code t
 ## Testing
 
 Integration tests run against a separate database whose name must end in `_test`. By default it is your `DATABASE_URL` with `_test` added (`contracts_test`); set `TEST_DATABASE_URL` to use another one. The test setup creates the database if needed, runs the migrations, and empties the tables before each test.
+
+- **Unit tests** cover every service rule with mocked repositories and no HTTP server.
+- **Integration tests** call the API with Fastify's `inject()` against a real PostgreSQL database. They cover ownership (`404` for other users' data on every endpoint), every status change, every payment and deposit case, a transaction that fails halfway, two simultaneous payments for the same job, and the analytics edge cases (inclusive end day, ties, empty range, same-name clients, `limit`).
+- **Coverage** is at least 80% on the services.
+- **CI:** GitHub Actions runs lint, typecheck, formatting, build, migrations and tests with coverage on every push and pull request.
+
+## What I learned
+
+- How to split an API into routes, services and repositories, so business rules can be unit tested with mocked repositories and no HTTP server.
+- How to store money safely: `NUMERIC` columns, arithmetic done in SQL, and comparisons in integer cents in JavaScript.
+- That the `pg` driver returns `NUMERIC` as a string, so the type in the entity says `number` but the value isn't one until the response schema converts it.
+- How to use a transaction and row locks (`pessimistic_write`) so paying a job changes all three rows or none, even with two requests at once.
+- How to use Fastify with Zod schemas: one schema validates the request, shapes the response.
+
+## Challenges
+
+- Working with TypeORM and PostgreSQL types, especially `NUMERIC` values and dates in the analytics date range.
+- Defining TypeORM entities so they match the database exactly.
+
+---
+
+This project was built during my backend development internship at ASAL Technologies (2026).
